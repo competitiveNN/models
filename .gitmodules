@@ -16,3 +16,6 @@
 [submodule "strata-setup/strata-src"]
 	path = strata-setup/strata-src
 	url = https://github.com/Niko1221/Strata.git
+[submodule "grimoire-setup/GRIMOIRE"]
+	path = grimoire-setup/GRIMOIRE
+	url = https://github.com/doopeworld/GRIMOIRE
