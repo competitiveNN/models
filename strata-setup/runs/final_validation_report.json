@@ -1,6 +1,6 @@
 {
-  "timestamp": 1795673026.1942687,
-  "timestamp_iso": "2026-11-26T06:03:39Z",
+  "timestamp": 1795678878.9262319,
+  "timestamp_iso": "2026-11-26T07:41:06Z",
   "validator": "scripts/final_b580_validation.sh",
   "status": "PASSED",
   "checks": {
@@ -45,6 +45,12 @@
       "ok": true
     },
     "project_closure_export": {
+      "ok": true
+    },
+    "performance_regression_monitor": {
+      "ok": true
+    },
+    "profiling_telemetry": {
       "ok": true
     }
   }

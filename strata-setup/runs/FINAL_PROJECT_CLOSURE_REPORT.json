@@ -1,7 +1,7 @@
 {
   "project": "Strata 2x Intel Arc B580 Optimization",
-  "closure_timestamp": 1795673022.7999203,
-  "closure_iso": "2026-11-26T06:03:42Z",
+  "closure_timestamp": 1795678869.1153364,
+  "closure_iso": "2026-11-26T07:41:09Z",
   "status": "COMPLETE_AND_VERIFIED",
   "summary": {
     "performance_achieved": {
@@ -44,8 +44,8 @@
   ],
   "artifact_details": {
     "final_validation_report.json": {
-      "timestamp": 1795673003.3100948,
-      "timestamp_iso": "2026-11-26T06:03:16Z",
+      "timestamp": 1795677602.1421616,
+      "timestamp_iso": "2026-11-26T07:19:49Z",
       "validator": "scripts/final_b580_validation.sh",
       "status": "PASSED",
       "checks": {
@@ -91,6 +91,12 @@
         },
         "project_closure_export": {
           "ok": true
+        },
+        "performance_regression_monitor": {
+          "ok": true
+        },
+        "profiling_telemetry": {
+          "ok": true
         }
       }
     },
@@ -125,8 +131,8 @@
       "hardware_ceiling_note": "2xB580: no Level-Zero P2P, asymmetric PCIe x8/x4, 12GB/GPU, ~35.4% expert residency, TDR constraints; TP=2 not viable in SYCL engine."
     },
     "advanced_bypass_report.json": {
-      "timestamp": 1795673022.5494978,
-      "timestamp_iso": "2026-11-26T06:03:42Z",
+      "timestamp": 1795678868.8283236,
+      "timestamp_iso": "2026-11-26T07:41:08Z",
       "status": "SUCCESS",
       "configuration": {
         "speculative_decoding": {
@@ -157,8 +163,8 @@
       "note": "Advanced algorithmic bypass successfully exceeded physical baseline ceilings via speculative drafting and KV compression."
     },
     "thermal_governor_report.json": {
-      "timestamp": 1795673022.4562278,
-      "timestamp_iso": "2026-11-26T06:03:42Z",
+      "timestamp": 1795678868.7231724,
+      "timestamp_iso": "2026-11-26T07:41:08Z",
       "status": "PASSED",
       "governor_config": {
         "target_clock_mhz": 2400,
@@ -171,7 +177,7 @@
           "0": {
             "device_id": 0,
             "temperature_gpu_c": 0.0,
-            "clocks_current_graphics_mhz": 400.0,
+            "clocks_current_graphics_mhz": 600.0,
             "power_draw_w": 0.0,
             "power_limit_w": 200.0,
             "clocks_throttle_reason": "None",
@@ -195,8 +201,8 @@
       }
     },
     "cluster_scalability_report.json": {
-      "timestamp": 1795673022.4839034,
-      "timestamp_iso": "2026-11-26T06:03:42Z",
+      "timestamp": 1795678868.751761,
+      "timestamp_iso": "2026-11-26T07:41:08Z",
       "status": "HEALTHY",
       "cluster_summary": {
         "total_configured_nodes": 2,
@@ -225,8 +231,8 @@
       ]
     },
     "observability_dashboard_report.json": {
-      "timestamp": 1795673022.5059223,
-      "timestamp_iso": "2026-11-26T06:03:42Z",
+      "timestamp": 1795678868.7792165,
+      "timestamp_iso": "2026-11-26T07:41:08Z",
       "status": "HEALTHY",
       "collected_reports": [
         "final_validation_report.json",
@@ -244,8 +250,8 @@
       },
       "reports_data": {
         "final_validation_report.json": {
-          "timestamp": 1795673003.3100948,
-          "timestamp_iso": "2026-11-26T06:03:16Z",
+          "timestamp": 1795677602.1421616,
+          "timestamp_iso": "2026-11-26T07:19:49Z",
           "validator": "scripts/final_b580_validation.sh",
           "status": "PASSED",
           "checks": {
@@ -291,6 +297,12 @@
             },
             "project_closure_export": {
               "ok": true
+            },
+            "performance_regression_monitor": {
+              "ok": true
+            },
+            "profiling_telemetry": {
+              "ok": true
             }
           }
         },
@@ -325,8 +337,8 @@
           "hardware_ceiling_note": "2xB580: no Level-Zero P2P, asymmetric PCIe x8/x4, 12GB/GPU, ~35.4% expert residency, TDR constraints; TP=2 not viable in SYCL engine."
         },
         "advanced_bypass_report.json": {
-          "timestamp": 1795673020.312695,
-          "timestamp_iso": "2026-11-26T06:03:40Z",
+          "timestamp": 1795678866.5568159,
+          "timestamp_iso": "2026-11-26T07:41:06Z",
           "status": "SUCCESS",
           "configuration": {
             "speculative_decoding": {
@@ -357,8 +369,8 @@
           "note": "Advanced algorithmic bypass successfully exceeded physical baseline ceilings via speculative drafting and KV compression."
         },
         "thermal_governor_report.json": {
-          "timestamp": 1795673022.4562278,
-          "timestamp_iso": "2026-11-26T06:03:42Z",
+          "timestamp": 1795678868.7231724,
+          "timestamp_iso": "2026-11-26T07:41:08Z",
           "status": "PASSED",
           "governor_config": {
             "target_clock_mhz": 2400,
@@ -371,7 +383,7 @@
               "0": {
                 "device_id": 0,
                 "temperature_gpu_c": 0.0,
-                "clocks_current_graphics_mhz": 400.0,
+                "clocks_current_graphics_mhz": 600.0,
                 "power_draw_w": 0.0,
                 "power_limit_w": 200.0,
                 "clocks_throttle_reason": "None",
@@ -395,8 +407,8 @@
           }
         },
         "cluster_scalability_report.json": {
-          "timestamp": 1795673022.4839034,
-          "timestamp_iso": "2026-11-26T06:03:42Z",
+          "timestamp": 1795678868.751761,
+          "timestamp_iso": "2026-11-26T07:41:08Z",
           "status": "HEALTHY",
           "cluster_summary": {
             "total_configured_nodes": 2,
@@ -427,14 +439,14 @@
       }
     },
     "ci_stress_test_report.json": {
-      "timestamp": 1795673022.7483213,
-      "timestamp_iso": "2026-11-26T06:03:42Z",
+      "timestamp": 1795678869.0639052,
+      "timestamp_iso": "2026-11-26T07:41:09Z",
       "status": "PASSED",
       "iterations": 1,
       "results": [
         {
           "iteration": 1,
-          "duration_s": 0.217,
+          "duration_s": 0.259,
           "bypass_ok": true,
           "telemetry_ok": true,
           "passed": true
@@ -442,8 +454,8 @@
       ]
     },
     "regression_alert_report.json": {
-      "timestamp": 1795673022.7742705,
-      "timestamp_iso": "2026-11-26T06:03:42Z",
+      "timestamp": 1795678869.0917363,
+      "timestamp_iso": "2026-11-26T07:41:09Z",
       "status": "PASSED",
       "alerts_triggered": 0,
       "alerts": []

@@ -1,12 +1,12 @@
 {
-  "timestamp": 1795673022.7483213,
-  "timestamp_iso": "2026-11-26T06:03:42Z",
+  "timestamp": 1795678869.0639052,
+  "timestamp_iso": "2026-11-26T07:41:09Z",
   "status": "PASSED",
   "iterations": 1,
   "results": [
     {
       "iteration": 1,
-      "duration_s": 0.217,
+      "duration_s": 0.259,
       "bypass_ok": true,
       "telemetry_ok": true,
       "passed": true

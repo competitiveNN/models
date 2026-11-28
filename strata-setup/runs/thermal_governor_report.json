@@ -1,6 +1,6 @@
 {
-  "timestamp": 1795673022.4562278,
-  "timestamp_iso": "2026-11-26T06:03:42Z",
+  "timestamp": 1795678868.7231724,
+  "timestamp_iso": "2026-11-26T07:41:08Z",
   "status": "PASSED",
   "governor_config": {
     "target_clock_mhz": 2400,
@@ -13,7 +13,7 @@
       "0": {
         "device_id": 0,
         "temperature_gpu_c": 0.0,
-        "clocks_current_graphics_mhz": 400.0,
+        "clocks_current_graphics_mhz": 600.0,
         "power_draw_w": 0.0,
         "power_limit_w": 200.0,
         "clocks_throttle_reason": "None",
