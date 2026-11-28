@@ -1,0 +1,95 @@
+{
+  "timestamp": "20261121-110602",
+  "images": {
+    "ghcr": {
+      "image": "ghcr",
+      "image_ref": "ghcr.io/niko1221/strata:0.2.13-sycl",
+      "port": 1235,
+      "results": [
+        {
+          "ok": true,
+          "wall_s": 33.01,
+          "ttft_s": 33.01,
+          "prompt_tokens": 63,
+          "completion_tokens": 100,
+          "prompt_tps": 13.3,
+          "decode_tps": 10.1,
+          "content_preview": "Unit 7 was not built to paint. It was built to sort crates, stack them, and measure their weight to the gram. But the factory had closed, the sky had grown dusty,",
+          "finish_reason": "length",
+          "prompt_name": "short-chat"
+        },
+        {
+          "ok": true,
+          "wall_s": 18.95,
+          "ttft_s": 18.95,
+          "prompt_tokens": 77,
+          "completion_tokens": 150,
+          "prompt_tps": 7.0,
+          "decode_tps": 18.8,
+          "content_preview": "We need answer user: \"Explain the architecture of a mixture-of-experts language model in detail, including routing, expert selection, and load balancing.\" Need produce final detailed explanation. Need",
+          "finish_reason": "length",
+          "prompt_name": "medium-prompt"
+        },
+        {
+          "ok": true,
+          "wall_s": 11.06,
+          "ttft_s": 11.06,
+          "prompt_tokens": 88,
+          "completion_tokens": 200,
+          "prompt_tps": 36.5,
+          "decode_tps": 23.1,
+          "content_preview": "We need answer user's request: Write comprehensive essay about history of AI, covering key milestones from Turing to modern LLMs, including technical details about transformer architectures, training ",
+          "finish_reason": "length",
+          "prompt_name": "long-prompt"
+        }
+      ]
+    },
+    "old": {
+      "image": "old",
+      "error": "did not become healthy"
+    },
+    "edge": {
+      "image": "edge",
+      "image_ref": "localhost/strata-edge:latest",
+      "port": 8092,
+      "results": [
+        {
+          "ok": true,
+          "wall_s": 13.39,
+          "ttft_s": 13.39,
+          "prompt_tokens": 63,
+          "completion_tokens": 100,
+          "prompt_tps": 34.0,
+          "decode_tps": 25.7,
+          "content_preview": "Unit 7 was built to calculate, not to create.\n\nIt sat in the bright corner",
+          "finish_reason": "length",
+          "prompt_name": "short-chat"
+        },
+        {
+          "ok": true,
+          "wall_s": 13.3,
+          "ttft_s": 13.3,
+          "prompt_tokens": 77,
+          "completion_tokens": 150,
+          "prompt_tps": 55.2,
+          "decode_tps": 34.1,
+          "content_preview": "We need answer user: \"Explain the architecture of a mixture-of-experts language model in detail, including routing, expert selection, and load balancing.\" Need produce thorough explanation. Need now f",
+          "finish_reason": "length",
+          "prompt_name": "medium-prompt"
+        },
+        {
+          "ok": true,
+          "wall_s": 8.05,
+          "ttft_s": 8.05,
+          "prompt_tokens": 88,
+          "completion_tokens": 22,
+          "prompt_tps": 58.8,
+          "decode_tps": 49.9,
+          "content_preview": "We need answer user: \"Write a comprehensive essay about the history of artificial intelligence, covering key milestones from Turing",
+          "finish_reason": "length",
+          "prompt_name": "long-prompt"
+        }
+      ]
+    }
+  }
+}

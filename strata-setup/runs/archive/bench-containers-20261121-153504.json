@@ -1,0 +1,32 @@
+{
+  "timestamp": "20261121-153504",
+  "images": {
+    "ghcr": {
+      "image": "ghcr",
+      "error": "did not become healthy"
+    },
+    "old": {
+      "image": "old",
+      "error": "did not become healthy"
+    },
+    "edge": {
+      "image": "edge",
+      "image_ref": "localhost/strata-edge:latest",
+      "port": 8092,
+      "results": [
+        {
+          "ok": true,
+          "wall_s": 33.78,
+          "ttft_s": 33.78,
+          "prompt_tokens": 63,
+          "completion_tokens": 100,
+          "prompt_tps": 3.2,
+          "decode_tps": 7.1,
+          "content_preview": "Unit 7 was built for precision, not for art.\n\nIt worked in a warehouse, stacking boxes in perfect lines. Every day, it sorted, moved, repeated. Its optical sensors measured weight, dimensions, and inv",
+          "finish_reason": "length",
+          "prompt_name": "short-chat"
+        }
+      ]
+    }
+  }
+}

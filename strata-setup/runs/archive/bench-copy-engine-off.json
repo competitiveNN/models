@@ -1,0 +1,24 @@
+{
+  "tag": "copy-engine-off",
+  "config": "strata-1gpu-bench",
+  "timestamp": "2026-11-12T09:45:50+01:00",
+  "vram_free_mib": 1002,
+  "requests": [
+    {
+      "wall_s": 8.97,
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "wall_s": 138.0,
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    },
+    {
+      "wall_s": 149.96,
+      "prompt_tokens": 0,
+      "completion_tokens": 0
+    }
+  ],
+  "engine_log_tail": "[strata] 2026-11-12 08:37:10 engine started: /work/strata-src/build-sycl-aot/strata --serve --pack /work/Strata-data/packs/swift-iq3_xxs --native /gguf/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple-gguf /gguf/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --expert-profile /work/strata-src/data/expert-profile.bin --stream-experts --expert-cache 2048 --prefill 1024 --spec 1 --spec-min-p 0.5 --mtp /work/Strata-data/mtp/rt --max-context 1024 --kv q4_0 --pool-workers 4 --pool-affinity p-cores --host-core first --vram-reserve-mib 1024\nstrata generate: /work/Strata-data/packs/swift-iq3_xxs is a native (IQ) pack: it needs --native SHARD1, --spec T (T >= 2) and --prefill CHUNK\n[strata] 2026-11-12 08:38:42 engine started: /work/strata-src/build-sycl-aot/strata --serve --pack /work/Strata-data/packs/swift-iq3_xxs --native /gguf/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple-gguf /gguf/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --expert-profile /work/strata-src/data/expert-profile.bin --stream-experts --expert-cache 2048 --prefill 1024 --spec 2 --spec-min-p 0.5 --mtp /work/Strata-data/mtp/rt --max-context 1024 --kv q4_0 --pool-workers 4 --pool-affinity p-cores --host-core first --vram-reserve-mib 1024\n[strata] 2026-11-12 08:41:02 engine started: /work/strata-src/build-sycl-aot/strata --serve --pack /work/Strata-data/packs/swift-iq3_xxs --native /gguf/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple-gguf /gguf/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --expert-profile /work/strata-src/data/expert-profile.bin --stream-experts --expert-cache 2048 --prefill 1024 --spec 2 --spec-min-p 0.5 --mtp /work/Strata-data/mtp/rt --max-context 1024 --kv q4_0 --pool-workers 4 --pool-affinity p-cores --host-core first --vram-reserve-mib 1024\n[strata] 2026-11-12 08:43:20 engine started: /work/strata-src/build-sycl-aot/strata --serve --pack /work/Strata-data/packs/swift-iq3_xxs --native /gguf/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --ple-gguf /gguf/Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf --expert-profile /work/strata-src/data/expert-profile.bin --stream-experts --expert-cache 2048 --prefill 1024 --spec 2 --spec-min-p 0.5 --mtp /work/Strata-data/mtp/rt --max-context 1024 --kv q4_0 --pool-workers 4 --pool-affinity p-cores --host-core first --vram-reserve-mib 1024"
+}

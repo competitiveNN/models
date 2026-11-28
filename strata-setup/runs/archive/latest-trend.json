@@ -1,0 +1,110 @@
+{
+  "generated_at": "2026-11-21T06:02:53.812679+00:00",
+  "artifacts_analyzed": 14,
+  "throughput_stats": {
+    "p50": 10.5,
+    "p95": 13.8,
+    "p99": 13.8,
+    "p999": 13.8,
+    "min": 8.9,
+    "max": 13.8,
+    "mean": 10.84
+  },
+  "latency_stats": {
+    "p50": 17.99,
+    "p95": 149.96,
+    "p99": 149.96,
+    "p999": 149.96,
+    "min": 7.77,
+    "max": 149.96,
+    "mean": 34.82642857142857
+  },
+  "regression_detected": true,
+  "sla_violated": false,
+  "metrics": [
+    {
+      "file": "bench-containers-20261120-193036.json:ghcr[0]",
+      "tps": 13.8,
+      "ttft": 10.76,
+      "latency": 10.76
+    },
+    {
+      "file": "bench-containers-20261120-193036.json:ghcr[1]",
+      "tps": null,
+      "ttft": null,
+      "latency": 19.24
+    },
+    {
+      "file": "bench-containers-20261120-193036.json:ghcr[2]",
+      "tps": null,
+      "ttft": null,
+      "latency": 7.77
+    },
+    {
+      "file": "bench-containers-20261120-193036.json:old[0]",
+      "tps": 9.2,
+      "ttft": 23.52,
+      "latency": 23.52
+    },
+    {
+      "file": "bench-containers-20261120-193036.json:old[1]",
+      "tps": null,
+      "ttft": null,
+      "latency": 22.88
+    },
+    {
+      "file": "bench-containers-20261120-193036.json:old[2]",
+      "tps": null,
+      "ttft": null,
+      "latency": 22.16
+    },
+    {
+      "file": "bench-containers-20261120-193036.json:edge[0]",
+      "tps": 11.8,
+      "ttft": 23.33,
+      "latency": 23.33
+    },
+    {
+      "file": "bench-containers-20261120-193036.json:edge[1]",
+      "tps": null,
+      "ttft": null,
+      "latency": 16.74
+    },
+    {
+      "file": "bench-containers-20261120-193036.json:edge[2]",
+      "tps": null,
+      "ttft": null,
+      "latency": 15.75
+    },
+    {
+      "file": "bench-copy-engine-off.json[0]",
+      "tps": null,
+      "ttft": null,
+      "latency": 8.97
+    },
+    {
+      "file": "bench-copy-engine-off.json[1]",
+      "tps": null,
+      "ttft": null,
+      "latency": 138.0
+    },
+    {
+      "file": "bench-copy-engine-off.json[2]",
+      "tps": null,
+      "ttft": null,
+      "latency": 149.96
+    },
+    {
+      "file": "bench-ghcr-running-20261120-192934.json[0]",
+      "tps": 10.5,
+      "ttft": 11.9,
+      "latency": 12.93
+    },
+    {
+      "file": "bench-ghcr-running-20261120-192934.json[1]",
+      "tps": 8.9,
+      "ttft": 14.7,
+      "latency": 15.56
+    }
+  ]
+}

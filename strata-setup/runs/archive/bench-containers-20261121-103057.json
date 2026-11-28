@@ -1,0 +1,47 @@
+{
+  "timestamp": "20261121-103057",
+  "images": {
+    "ghcr": {
+      "image": "ghcr",
+      "image_ref": "ghcr.io/niko1221/strata:0.2.13-sycl",
+      "port": 1235,
+      "results": [
+        {
+          "ok": true,
+          "wall_s": 38.07,
+          "ttft_s": 38.07,
+          "prompt_tokens": 63,
+          "completion_tokens": 100,
+          "prompt_tps": 9.4,
+          "decode_tps": 7.9,
+          "content_preview": "Unit 7 was built to sort mail, not make beauty.\n\nIt first discovered paint by accident. A can of blue tipped over in the art room, spreading across a canvas in a way its sensors had no label for. The ",
+          "finish_reason": "length",
+          "prompt_name": "short-chat"
+        }
+      ]
+    },
+    "old": {
+      "image": "old",
+      "error": "did not become healthy"
+    },
+    "edge": {
+      "image": "edge",
+      "image_ref": "localhost/strata-edge:latest",
+      "port": 8092,
+      "results": [
+        {
+          "ok": true,
+          "wall_s": 47.07,
+          "ttft_s": 47.07,
+          "prompt_tokens": 63,
+          "completion_tokens": 78,
+          "prompt_tps": 3.3,
+          "decode_tps": 2.8,
+          "content_preview": "We need to answer user: \"Write a short story about a robot learning to paint.\" Need produce story. Analysis: simple. Need likely creative short story. Ensure final only story. No constraints. Craft ev",
+          "finish_reason": "length",
+          "prompt_name": "short-chat"
+        }
+      ]
+    }
+  }
+}

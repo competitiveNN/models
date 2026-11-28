@@ -1,0 +1,22 @@
+{
+  "timestamp": "20261121-070541",
+  "images": {
+    "old": {
+      "image": "old",
+      "error": "did not become healthy"
+    },
+    "edge": {
+      "image": "edge",
+      "image_ref": "localhost/strata-edge:latest",
+      "port": 8091,
+      "results": [
+        {
+          "ok": false,
+          "error": "HTTP Error 503: Service Unavailable",
+          "wall_s": 26.04,
+          "prompt_name": "short-chat"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "timestamp": "20261121-092557",
+  "images": {
+    "ghcr": {
+      "image": "ghcr",
+      "image_ref": "ghcr.io/niko1221/strata:0.2.13-sycl",
+      "port": 1235,
+      "results": [
+        {
+          "ok": true,
+          "wall_s": 23.9,
+          "ttft_s": 23.9,
+          "prompt_tokens": 63,
+          "completion_tokens": 100,
+          "prompt_tps": 29.9,
+          "decode_tps": 7.6,
+          "content_preview": "",
+          "finish_reason": "length",
+          "prompt_name": "short-chat"
+        }
+      ]
+    },
+    "old": {
+      "image": "old",
+      "error": "did not become healthy"
+    },
+    "edge": {
+      "image": "edge",
+      "image_ref": "localhost/strata-edge:latest",
+      "port": 8092,
+      "results": [
+        {
+          "ok": true,
+          "wall_s": 29.95,
+          "ttft_s": 29.95,
+          "prompt_tokens": 63,
+          "completion_tokens": 100,
+          "prompt_tps": 8.7,
+          "decode_tps": 4.4,
+          "content_preview": "Unit 7 was not built to paint. It was built to inspect engine valves, to tighten bolts, to count components in the factory at dusk. But one afternoon, as the human painters packed up their brushes and",
+          "finish_reason": "length",
+          "prompt_name": "short-chat"
+        }
+      ]
+    }
+  }
+}
