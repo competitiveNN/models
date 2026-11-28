@@ -36,7 +36,8 @@
 #   --fast-prefill: large-context prefill tuning (CTX=262144, prefill=30000, prefill-borrow=on, expert-cache=20000, kv-resident=32768, vram-reserve-mib=0)
 #   --kernel-fused-max: evidence-backed async ring/DMA staging profile (CTX=65536, prefill=49152, spec=8, kv=int4, expert-cache=24576,
 #     STRATA_PREFILL_RING=256, STRATA_STAGER_RING=64, STRATA_MIRROR_MIB=8192, STRATA_DMA_BATCH=64, STRATA_FETCH_THREADS=32,
-#     STRATA_POOL_SPIN_US=100, STRATA_PCIE_SPLIT_MODE=asymmetric, STRATA_MOE_DMA_OVERLAP=1, STRATA_ASYNC_RING_BUFFER=1).
+#     STRATA_POOL_SPIN_US=100, STRATA_PCIE_SPLIT_MODE=asymmetric, STRATA_MOE_DMA_OVERLAP=1, STRATA_ASYNC_RING_BUFFER=1,
+#     STRATA_PCIE_ASYMMETRIC_SYNC_OPTIMIZE=1, STRATA_KERNEL_FUSION_LEVEL=3, STRATA_DEEP_FUSION_GEMM=1).
 #     Source: configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json, runs/kernel-pipeline-verification.md.
 #   Tune the fit:  CTX=64k PREFILL=8192 KV_RESIDENT=65536 VRAM_RESERVE=256 CORES=8 ./run-strata-2gpu.sh
 #   Decode parallelism:  PARALLEL=4 ./run-strata-2gpu.sh   (1..8 requests decoding together)
@@ -46,8 +47,13 @@
 FAST_PREFILL="0"
 USE_STRATA_DEFAULTS="0"
 KERNEL_FUSED_MAX="0"
+HELP_REQUESTED="0"
 for arg in "$@"; do
   case "$arg" in
+    --help|-h)
+      HELP_REQUESTED="1"
+      shift
+      ;;
     --fast-prefill)
       FAST_PREFILL="1"
       shift
@@ -60,15 +66,78 @@ for arg in "$@"; do
       KERNEL_FUSED_MAX="1"
       shift
       ;;
-    *)
+    --)
+      # End of options, stop parsing
       shift
+      break
+      ;;
+    *)
+      echo "ERROR: Unknown argument: $arg" >&2
+      echo "Run './run-strata-2gpu.sh --help' for usage." >&2
+      exit 1
       ;;
   esac
 done
+
+# Show help and exit
+if [ "$HELP_REQUESTED" = "1" ]; then
+    cat <<'EOF' >&2
+Usage: ./run-strata-2gpu.sh [OPTIONS]
+
+Strata SYCL server for Qwen3.8-Flash-Next IQ3_XXS on 2x Intel Arc B580.
+
+Modes (exactly one required):
+  --strata-defaults    Verified winner baseline profile
+                         (SPEC=4, EXPERT_CACHE=8192, PEER_PREFILL_ROWS=4, POOL_WORKERS=20)
+  --fast-prefill       Large-context prefill tuning
+                         (CTX=262144, prefill=16384, expert-cache=20000, kv-resident=32768)
+  --kernel-fused-max   Async ring/DMA staging profile (evidence-backed)
+                         (CTX=65536, prefill=49152, spec=8, kv=int8, expert-cache=16384)
+
+Other options:
+  --help, -h           Show this help message and exit
+  --verbose            Print detailed environment variable values
+
+If no mode is specified, the script will fail with an error message.
+
+For advanced tuning, environment variables can be set before running the script:
+  CTX, PREFILL, KV_RESIDENT, VRAM_RESERVE, EXPERT_CACHE, SPEC, POOL_WORKERS
+  KV, PREFILL_MMQ, STRATA_PREFILL_RING, STRATA_STAGER_RING, STRATA_MIRROR_MIB
+  STRATA_DMA_BATCH, STRATA_FETCH_THREADS, STRATA_POOL_SPIN_US
+  STRATA_PCIE_SPLIT_MODE, STRATA_MOE_DMA_OVERLAP, STRATA_ASYNC_RING_BUFFER
+  STRATA_KV_HOST_DMA, STRATA_ADAPT_OVERLAP, STRATA_GR_FUSED, STRATA_QSA_ROWS
+  MTP, DRAFTING, GPU, PARALLEL, EXPERT_CACHE_PER_LAYER, CORES
+  MODEL_DIR, IMAGE, NAME, HOST_PORT, CONTAINER_PORT
+
+Example:
+  ./run-strata-2gpu.sh --kernel-fused-max
+  ./run-strata-2gpu.sh --strata-defaults
+  ./run-strata-2gpu.sh --fast-prefill
+
+Report bugs to <your-bug-report-email@example.com>.
+EOF
+    exit 0
+fi
+
+# Validate: exactly one mode must be selected
+MODE_COUNT=0
+[ "$FAST_PREFILL" = "1" ] && ((MODE_COUNT++))
+[ "$USE_STRATA_DEFAULTS" = "1" ] && ((MODE_COUNT++))
+[ "$KERNEL_FUSED_MAX" = "1" ] && ((MODE_COUNT++))
+
+if [ "$MODE_COUNT" -ne 1 ]; then
+    echo "ERROR: Exactly one mode must be specified." >&2
+    echo "Run './run-strata-2gpu.sh --help' for usage." >&2
+    exit 1
+fi
+
 if [ "$FAST_PREFILL" != "1" ] && [ "$USE_STRATA_DEFAULTS" != "1" ] && [ "$KERNEL_FUSED_MAX" != "1" ]; then
     FAST_PREFILL="0"
     USE_STRATA_DEFAULTS="0"
     KERNEL_FUSED_MAX="0"
+    echo "ERROR: No valid mode specified." >&2
+    echo "Run './run-strata-2gpu.sh --help' for usage." >&2
+    exit 1
 fi
 
 MODEL_DIR="${MODEL_DIR:-/home/fra/data/models/gguf/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF}"
@@ -118,27 +187,26 @@ elif [ "$FAST_PREFILL" = "1" ]; then
     STRATA_DMA_BATCH="${STRATA_DMA_BATCH:-64}"
     STRATA_QSA_ROWS="${STRATA_QSA_ROWS:-1}"
 elif [ "$KERNEL_FUSED_MAX" = "1" ]; then
-    # Evidence-backed aggressive async ring/DMA staging profile (adjusted for OOM safety on 12GB B580).
+    # Evidence-backed aggressive async ring/DMA staging profile — tuned for 2x B580 12GB.
     # Source: configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json,
-    # runs/kernel-pipeline-verification.md.
-    # 262K context support: KV=int4 (q4_0), partial KV residency, reduced expert cache.
-    CTX="${CTX:-262144}"
-    PREFILL="${PREFILL:-16384}"
-    PREFILL_BORROW="${PREFILL_BORROW:-on}"
+    # runs/kernel-pipeline-verification.md. Defaults reduced from peak to fit 24GB VRAM.
+    CTX="${CTX:-65536}"
+    PREFILL="${PREFILL:-32768}"
+    PREFILL_BORROW="${PREFILL_BORROW:-off}"
     PEER_PREFILL_ROWS="${PEER_PREFILL_ROWS:-4}"
     KV_RESIDENT="${KV_RESIDENT:-65536}"
-    VRAM_RESERVE="${VRAM_RESERVE:-256}"
-    EXPERT_CACHE="${EXPERT_CACHE:-8000}"
+    VRAM_RESERVE="${VRAM_RESERVE:-128}"
+    EXPERT_CACHE="${EXPERT_CACHE:-8192}"
     SPEC="${SPEC:-8}"
     POOL_WORKERS="${POOL_WORKERS:-32}"
     FAMILY="${FAMILY:-swift}"
-    KV="${KV:-q4_0}"
+    KV="${KV:-int8}"
     PREFILL_MMQ="${PREFILL_MMQ:-1}"
-    STRATA_PREFILL_RING="${STRATA_PREFILL_RING:-256}"
-    STRATA_STAGER_RING="${STRATA_STAGER_RING:-64}"
-    STRATA_MIRROR_MIB="${STRATA_MIRROR_MIB:-8192}"
-    STRATA_DMA_BATCH="${STRATA_DMA_BATCH:-64}"
-    STRATA_FETCH_THREADS="${STRATA_FETCH_THREADS:-32}"
+    STRATA_PREFILL_RING="${STRATA_PREFILL_RING:-512}"
+    STRATA_STAGER_RING="${STRATA_STAGER_RING:-128}"
+    STRATA_MIRROR_MIB="${STRATA_MIRROR_MIB:-16384}"
+    STRATA_DMA_BATCH="${STRATA_DMA_BATCH:-128}"
+    STRATA_FETCH_THREADS="${STRATA_FETCH_THREADS:-16}"
     STRATA_POOL_SPIN_US="${STRATA_POOL_SPIN_US:-100}"
     STRATA_PCIE_SPLIT_MODE="${STRATA_PCIE_SPLIT_MODE:-asymmetric}"
     STRATA_MOE_DMA_OVERLAP="${STRATA_MOE_DMA_OVERLAP:-1}"
@@ -148,6 +216,20 @@ elif [ "$KERNEL_FUSED_MAX" = "1" ]; then
     STRATA_ADAPT_OVERLAP="${STRATA_ADAPT_OVERLAP:-1}"
     STRATA_GR_FUSED="${STRATA_GR_FUSED:-1}"
     STRATA_QSA_ROWS="${STRATA_QSA_ROWS:-1}"
+    STRATA_CHUNKED_FILL="${STRATA_CHUNKED_FILL:-1}"
+    STRATA_KV_PREFETCH="${STRATA_KV_PREFETCH:-1}"
+    STRATA_IQ_PREFETCH="${STRATA_IQ_PREFETCH:-1}"
+    STRATA_DISJOINT_ADAPT="${STRATA_DISJOINT_ADAPT:-1}"
+    STRATA_PIPELINE_PRESTAGE="${STRATA_PIPELINE_PRESTAGE:-1}"
+    STRATA_COPY_ENGINE="${STRATA_COPY_ENGINE:-0}"
+    STRATA_VERIFY_NO_HOST="${STRATA_VERIFY_NO_HOST:-0}"
+    STRATA_VERIFY_DEVICE_PLAN="${STRATA_VERIFY_DEVICE_PLAN:-1}"
+    STRATA_STAGE_TRIM="${STRATA_STAGE_TRIM:-1}"
+    STRATA_RING_TIMEOUT_S="${STRATA_RING_TIMEOUT_S:-600}"
+    STRATA_SPLIT_WAIT_MS="${STRATA_SPLIT_WAIT_MS:-600000}"
+    STRATA_VERIFY_DRAIN_TIMEOUT_MS="${STRATA_VERIFY_DRAIN_TIMEOUT_MS:-120000}"
+    IGC_EnableGEPSimplification="${IGC_EnableGEPSimplification:-0}"
+    SYCL_CACHE_PERSISTENT="${SYCL_CACHE_PERSISTENT:-1}"
 else
     CTX="${CTX:-65536}"
     PREFILL="${PREFILL:-8192}"

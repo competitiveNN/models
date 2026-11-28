@@ -23,7 +23,7 @@
     "--max-context",
     "65536",
     "--kv",
-    "q4_0",
+    "int8",
     "--parallel",
     "1",
     "--pool-workers",
@@ -38,7 +38,13 @@
     "--pipeline-windows",
     "2",
     "--trim-stage-weights",
-    "--mmap-experts"
+    "--mmap-experts",
+    "--kernel-fusion-aggressiveness",
+    "3",
+    "--pci-asymmetric-bandwidth-weight",
+    "0.75",
+    "--expert-prefetch-threads",
+    "16"
   ],
   "cwd": "/work/strata-src",
   "tokenizer": "/work/Strata-data/packs/swift-iq3_xxs/tokenizer",
@@ -103,6 +109,12 @@
     "STRATA_RING_RECYCLING": "1",
     "STRATA_COMPUTE_COMM_OVERLAP": "1",
     "STRATA_TP_DEGREE": "2",
-    "STRATA_PP_STAGES": "2"
+    "STRATA_PP_STAGES": "2",
+    "STRATA_PCIE_ASYMMETRIC_SYNC_OPTIMIZE": "1",
+    "STRATA_KERNEL_FUSION_LEVEL": "3",
+    "STRATA_DEEP_FUSION_GEMM": "1",
+    "STRATA_ASYMMETRIC_BARRIER_OVERLAP": "1",
+    "STRATA_DMA_RING_QUEUE_DEPTH": "512",
+    "STRATA_PCI_X8_X4_BALANCER": "1"
   }
 }
