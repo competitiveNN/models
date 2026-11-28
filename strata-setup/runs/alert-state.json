@@ -1,0 +1,12 @@
+{
+  "last": {
+    "signature": {
+      "alert": false,
+      "drift_detected": false,
+      "severity": "info",
+      "winner_decode": 12.4,
+      "winner_prefill": 31.4
+    },
+    "timestamp": 1795678904.708231
+  }
+}

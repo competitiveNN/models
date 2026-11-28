@@ -1,0 +1,34 @@
+{
+  "winner_tag": "r3-spec4-ec8192-pw2-ppr4-pool20-int8",
+  "baseline_tag": "baseline-ctx64k-auto-spec4-par1",
+  "shell_defaults": {
+    "SPEC": "4",
+    "EXPERT_CACHE": "8192",
+    "PEER_PREFILL_ROWS": "4",
+    "POOL_WORKERS": "20"
+  },
+  "winner_env": {
+    "SPEC": "4",
+    "EXPERT_CACHE": "8192",
+    "PEER_PREFILL_ROWS": "4",
+    "POOL_WORKERS": "20",
+    "KV": "int8"
+  },
+  "winner_throughput": {
+    "decode_median": 12.4,
+    "prefill_median": 31.4,
+    "coherence_pass": true
+  },
+  "baseline_throughput": {
+    "decode_median": 11.9,
+    "prefill_median": 22.9
+  },
+  "warm_repeat": {
+    "decode_median": 13.2,
+    "prefill_median": 31.55,
+    "decode_stdev": 2.531336932663581,
+    "prefill_stdev": 4.332115213405828,
+    "n": 10
+  },
+  "provenance": null
+}

@@ -1,0 +1,25 @@
+{
+  "timestamp": 1795678878.9046488,
+  "timestamp_iso": "2026-11-26T07:41:18Z",
+  "status": "COMPLETED",
+  "duration_s": 5,
+  "interval_s": 1.0,
+  "analysis": {
+    "status": "analyzed",
+    "samples": 4,
+    "gpu_0": {
+      "avg_temp_c": 0.0,
+      "max_temp_c": 0.0,
+      "temp_trend_per_sample": 0.0,
+      "avg_power_w": 0.0
+    },
+    "gpu_1": {
+      "avg_temp_c": 0.0,
+      "max_temp_c": 0.0,
+      "temp_trend_per_sample": 0.0,
+      "avg_power_w": 0.0
+    },
+    "alerts": []
+  },
+  "history_file": "runs/profiling_history/profiling_1795678878.json"
+}

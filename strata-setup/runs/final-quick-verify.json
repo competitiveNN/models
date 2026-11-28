@@ -1,0 +1,15 @@
+{
+  "prefill_median": 33.4,
+  "decode_median": 14.8,
+  "coherence_pass": true,
+  "prefills": [
+    33.4,
+    36.1,
+    33.0
+  ],
+  "decodes": [
+    17.6,
+    14.8,
+    11.8
+  ]
+}

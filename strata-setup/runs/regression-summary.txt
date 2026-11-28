@@ -1,0 +1,71 @@
+# Strata Benchmark Trend & Regression Report
+Generated at: 2026-11-21T06:02:24.392176+00:00 UTC
+
+Total benchmark JSON artifacts analyzed: 14
+
+## Throughput (decode tokens/s)
+- **Median (p50)**: 10.5 tok/s
+- **p95**: 13.8 tok/s
+- **p99**: 13.8 tok/s
+- **p99.9**: 13.8 tok/s
+- **Min**: 8.9 tok/s
+- **Max**: 13.8 tok/s
+
+### Throughput Distribution
+| Range (tok/s) | Histogram | Count (%) |
+|---|---|---|
+`[  8.9 -   9.9]` | ########             | 2 (40%)
+`[  9.9 -  10.9]` | ####                 | 1 (20%)
+`[ 10.9 -  11.8]` | ####                 | 1 (20%)
+`[ 11.8 -  12.8]` |                      | 0 (0%)
+`[ 12.8 -  13.8]` | ####                 | 1 (20%)
+
+## Latency / Wall Time (s)
+- **Median (p50)**: 17.99s
+- **p95**: 149.96s
+- **p99**: 149.96s
+- **p99.9**: 149.96s
+| Range (s) | Histogram | Count (%) |
+|---|---|---|
+`[  7.8 -  36.2]` | #################    | 12 (86%)
+`[ 36.2 -  64.6]` |                      | 0 (0%)
+`[ 64.6 -  93.1]` |                      | 0 (0%)
+`[ 93.1 - 121.5]` |                      | 0 (0%)
+`[121.5 - 150.0]` | ###                  | 2 (14%)
+
+## Historical Trend & Moving Average (Window = 3)
+| Artifact | TPS (tok/s) | 3-Run Moving Average (tok/s) |
+|---|---|---|
+| `bench-containers-20261120-193036.json:ghcr[0]` | 13.8 | 13.8 |
+| `bench-containers-20261120-193036.json:old[0]` | 9.2 | 11.5 |
+| `bench-containers-20261120-193036.json:edge[0]` | 11.8 | 11.6 |
+| `bench-ghcr-running-20261120-192934.json[0]` | 10.5 | 10.5 |
+| `bench-ghcr-running-20261120-192934.json[1]` | 8.9 | 10.4 |
+
+## Anomaly Detection (IQR Method)
+- ✅ No throughput anomalies detected within IQR threshold.
+
+## Per-Artifact Metrics Summary
+| Artifact | TPS (tok/s) | TTFT (s) | Latency (s) |
+|---|---|---|---|
+| `bench-containers-20261120-193036.json:ghcr[0]` | 13.8 | 10.76 | 10.76 |
+| `bench-containers-20261120-193036.json:ghcr[1]` | N/A | N/A | 19.24 |
+| `bench-containers-20261120-193036.json:ghcr[2]` | N/A | N/A | 7.77 |
+| `bench-containers-20261120-193036.json:old[0]` | 9.2 | 23.52 | 23.52 |
+| `bench-containers-20261120-193036.json:old[1]` | N/A | N/A | 22.88 |
+| `bench-containers-20261120-193036.json:old[2]` | N/A | N/A | 22.16 |
+| `bench-containers-20261120-193036.json:edge[0]` | 11.8 | 23.33 | 23.33 |
+| `bench-containers-20261120-193036.json:edge[1]` | N/A | N/A | 16.74 |
+| `bench-containers-20261120-193036.json:edge[2]` | N/A | N/A | 15.75 |
+| `bench-copy-engine-off.json[0]` | N/A | N/A | 8.97 |
+| `bench-copy-engine-off.json[1]` | N/A | N/A | 138.00 |
+| `bench-copy-engine-off.json[2]` | N/A | N/A | 149.96 |
+| `bench-ghcr-running-20261120-192934.json[0]` | 10.5 | 11.90 | 12.93 |
+| `bench-ghcr-running-20261120-192934.json[1]` | 8.9 | 14.70 | 15.56 |
+
+## ⚠️ Potential Regression Detected
+- TPS dropped from median ~11.2 tok/s to latest 8.9 tok/s (80% of median) - exceeds 15% threshold.
+
+## Historical Trends Over Time (perf-history.jsonl)
+- Total historical entries logged: 61
+- Recent throughput (last 5 historical runs): [10.5, 10.5, 10.5, 10.5, 10.5]

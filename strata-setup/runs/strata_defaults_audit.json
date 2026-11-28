@@ -1,0 +1,50 @@
+{
+  "timestamp": 1795704316.0841773,
+  "timestamp_iso": "2026-11-26T14:45:16Z",
+  "git_sha": "ce85a4642d91d0ce0d8002a970ad3a06a1cbe24c",
+  "host": {
+    "platform": "Linux-7.2.13-300.fc45.x86_64-x86_64-with-glibc2.44",
+    "python": "3.15.0",
+    "cwd": "/var/home/fra/dev/models/strata-setup"
+  },
+  "config": {
+    "url": "http://127.0.0.1:1235/v1/chat/completions",
+    "decode_target_tok_s": 50.0,
+    "prefill_target_tok_s": 2000.0,
+    "decode_timeout_s": 180.0,
+    "prefill_timeout_s": 900.0,
+    "prefill_prompt_chars": 65536
+  },
+  "measured": {
+    "decode": {
+      "success": true,
+      "wall_s": 11.027796595997643,
+      "prompt_tokens": 67,
+      "completion_tokens": 64,
+      "prompt_tok_s": 18.5,
+      "decode_tok_s": 8.6,
+      "prompt_ms": 3619.1,
+      "coherence_pass": true,
+      "content_preview": "We need answer user: \"Explain the architectural implications of asymmetric PCIe links in multi-GPU inference.\" Need prod"
+    },
+    "prefill64k": {
+      "success": true,
+      "wall_s": 15.080204077996314,
+      "prompt_tokens": 14615,
+      "completion_tokens": 8,
+      "prompt_tok_s": 995.6,
+      "decode_tok_s": 20.2,
+      "prompt_ms": 14680.1,
+      "coherence_pass": true,
+      "content_preview": "We need respond to user. User posted",
+      "prompt_chars": 65536
+    }
+  },
+  "gates": {
+    "decode_passed": false,
+    "prefill64k_passed": false,
+    "coherence_passed": true
+  },
+  "sla_passed": false,
+  "hardware_ceiling_note": "2xB580 PP=2: no Level-Zero P2P, asymmetric PCIe x8/x4, 12GB/GPU, ~35.4% expert residency, TDR constraints; TP=2 not viable in current SYCL engine."
+}

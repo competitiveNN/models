@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "winner_tag": "r3-spec4-ec8192-pw2-ppr4-pool20-int8",
+  "baseline_tag": "baseline-ctx64k-auto-spec4-par1",
+  "timestamp": "2026-11-26T07:41:44.760546Z",
+  "alert": false,
+  "checks": {
+    "baseline_found": {
+      "passed": true,
+      "message": "Baseline found"
+    },
+    "winner_found": {
+      "passed": true,
+      "message": "Winner found"
+    },
+    "decode_beats_baseline": {
+      "passed": true,
+      "winner": 12.4,
+      "baseline": 11.9,
+      "ratio": 1.0420168067226891,
+      "message": "Winner decode 12.4 > baseline 11.9"
+    },
+    "prefill_beats_baseline": {
+      "passed": true,
+      "winner": 31.4,
+      "baseline": 22.9,
+      "ratio": 1.3711790393013101,
+      "message": "Winner prefill 31.4 > baseline 22.9"
+    },
+    "winner_coherence": {
+      "passed": true,
+      "message": "Winner coherence pass"
+    },
+    "winner_warm_decode_positive": {
+      "passed": true,
+      "decode_median": 13.2
+    },
+    "winner_warm_prefill_positive": {
+      "passed": true,
+      "prefill_median": 31.55
+    }
+  },
+  "metrics": {
+    "baseline": {
+      "decode_median": 11.9,
+      "prefill_median": 22.9
+    },
+    "winner": {
+      "decode_median": 12.4,
+      "prefill_median": 31.4,
+      "coherence_pass": true
+    },
+    "ratios": {
+      "decode": 1.0420168067226891,
+      "prefill": 1.3711790393013101
+    },
+    "improvement_pct": {
+      "decode": 4.201680672268915,
+      "prefill": 37.117903930131014
+    },
+    "winner_warm": {
+      "decode_median": 13.2,
+      "prefill_median": 31.55,
+      "decode_stdev": 2.531336932663581,
+      "prefill_stdev": 4.332115213405828,
+      "n": 10
+    },
+    "winner_warm_improvement_pct": {
+      "decode": 26.923076923076916,
+      "prefill": 17.72388059701493
+    },
+    "baseline_warm": {
+      "decode_median": 10.4,
+      "prefill_median": 26.8,
+      "decode_stdev": 2.368966019173766,
+      "prefill_stdev": 4.718792218354184,
+      "n": 5
+    }
+  },
+  "drift": {
+    "status": "ok",
+    "decode_ratio": 1.0,
+    "prefill_ratio": 1.0,
+    "drift_detected": false,
+    "points": 3,
+    "threshold": 0.1,
+    "baseline_decode_median": 12.4,
+    "baseline_prefill_median": 31.4
+  }
+}
