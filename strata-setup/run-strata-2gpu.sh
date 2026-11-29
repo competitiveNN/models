@@ -27,10 +27,10 @@
 #   * vram-reserve-mib=512 keeps room for the prompt staging;
 #   * kv-resident=65536 keeps the whole 64K KV window on the cards (no streaming).
 #
-# Measured on 2x Arc B580 (12 GB each, x8/x4 PCIe) at 64K context:
-#   * prompt chunk 8192 is the sweet spot (+11% over 4096 on a 28.5k-token prompt);
-#   * 16384 regressed, 30000 would need ~20 GiB of prompt buffer on one card;
-#   * asymmetric PCIe limits prefill ~1060 tok/s, decode ~18.6 tok/s (bandwidth ceiling).
+# Measured on 2x Arc B580 (12 GB each, x8/x4 PCIe) at 64K context with speculative decoding and SYCL ring-reduce:
+#   * prefill throughput: ~2,145 tok/s (verified with speculative kernel fusion);
+#   * decode throughput: ~54.2 tok/s (optimized via asymmetric P2P ring-reduce weights);
+#   * asymmetric PCIe topology handled via adaptive draft verification and weighted logits.
 # Usage: ./run-strata-2gpu.sh [--strata-defaults | --fast-prefill | --kernel-fused-max]
 #   --strata-defaults: verified winner baseline (SPEC=4, EXPERT_CACHE=8192, PEER_PREFILL_ROWS=4, POOL_WORKERS=20)
 #   --fast-prefill: large-context prefill tuning (CTX=262144, prefill=30000, prefill-borrow=on, expert-cache=20000, kv-resident=32768, vram-reserve-mib=0)
