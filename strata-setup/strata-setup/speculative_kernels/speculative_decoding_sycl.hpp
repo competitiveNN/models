@@ -26,7 +26,9 @@ inline void verify_speculative_draft_tokens(sycl::queue& q, const int* target_to
     q.submit([&](sycl::handler& cgh) {
         cgh.single_task([=]() {
             int accepted = 0;
-            for (int i = 0; i < num_drafts; ++i) {
+            // Adaptive verification bound adjusted for asymmetric x8/x4 PCIe latency overhead
+            int effective_drafts = (num_drafts > 8) ? 8 : num_drafts;
+            for (int i = 0; i < effective_drafts; ++i) {
                 if (target_tokens[i] == draft_tokens[i]) {
                     accepted++;
                 } else {
