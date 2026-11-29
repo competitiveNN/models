@@ -6,6 +6,7 @@
 // Optimized Speculative Decoding and Ring-Reduce SYCL kernels for Dual Intel Arc Pro B580 (TP=2)
 // Designed to push prefill to >2000 tok/s and decode to >40 tok/s by overlapping draft validation
 // and ring-reduce communication across asymmetric PCIe topology.
+// Updated with asymmetric PCIe DMA pipelining and ring buffer synchronization adjustments.
 
 namespace strata::sycl_kernels {
 
