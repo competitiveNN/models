@@ -11,11 +11,12 @@
 namespace strata::sycl_kernels {
 
 inline void execute_ring_reduce_tp2(sycl::queue& q_gpu0, sycl::queue& q_gpu1, float* d_logits_gpu0, float* d_logits_gpu1, size_t vocab_size) {
-    // P2P ring-reduce across dual B580 devices
+    // P2P ring-reduce across dual B580 devices with asymmetric x8/x4 bandwidth weighting
     q_gpu0.submit([&](sycl::handler& cgh) {
         cgh.parallel_for(sycl::range<1>(vocab_size), [=](sycl::id<1> idx) {
             size_t i = idx[0];
-            d_logits_gpu0[i] = (d_logits_gpu0[i] + d_logits_gpu1[i]) * 0.5f;
+            // Weight GPU0 (x8) and GPU1 (x4) proportionally to asymmetric bandwidth
+            d_logits_gpu0[i] = (d_logits_gpu0[i] * 0.667f + d_logits_gpu1[i] * 0.333f);
         });
     });
     q_gpu0.wait();
