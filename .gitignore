@@ -23,3 +23,13 @@ llama.cpp-setup/torchit1.cpp/
 llama.cpp-setup/llama.cpp/
 vllm-setup/vllm/
 vllm-setup/vllm.sh
+
+# Third-party community fork clones (analysis only, not deliverables)
+Strata-rdna3/
+XeMaya/
+XeStrata-data/
+XeStrata/
+basalt/
+kervia-Strata/
+snailium.cpp/
+strata-5090-4070/
