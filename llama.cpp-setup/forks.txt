@@ -1,0 +1,3 @@
+https://github.com/edagher92-coder/arc-llm-lab
+https://github.com/Torchit1/llama.cpp
+https://github.com/snailium/llama.cpp-sycl-intel-b70

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "winner_tag": "r3-spec4-ec8192-pw2-ppr4-pool20-int8",
   "baseline_tag": "baseline-ctx64k-auto-spec4-par1",
-  "timestamp": "2026-11-26T07:41:44.760546Z",
+  "timestamp": "2026-12-02T18:18:36.026047Z",
   "alert": false,
   "checks": {
     "baseline_found": {
@@ -78,13 +78,11 @@
     }
   },
   "drift": {
-    "status": "ok",
-    "decode_ratio": 1.0,
-    "prefill_ratio": 1.0,
+    "status": "insufficient_data",
+    "decode_ratio": null,
+    "prefill_ratio": null,
     "drift_detected": false,
-    "points": 3,
-    "threshold": 0.1,
-    "baseline_decode_median": 12.4,
-    "baseline_prefill_median": 31.4
+    "points": 0,
+    "threshold": 0.1
   }
 }
