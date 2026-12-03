@@ -68,8 +68,8 @@ Single-stream targets remain **hardware-bounded** on 2× B580 PP=2. Improvements
 ## Exit criteria for this pass
 
 - [x] Plan documented with evidence and blockers.
-- [ ] `run-strata-2gpu.sh` exposes kernel-fused-max/async-staging env wiring.
-- [ ] Telemetry script captures PCIe/TDR/NUMA/CPU structured data.
-- [ ] Regression audit script supports CLI + richer metadata while preserving gate semantics.
-- [ ] Docs reconciled for no-op/unverified flags.
-- [ ] Python syntax/tests pass for touched scripts.
+- [x] `run-strata-2gpu.sh` exposes kernel-fused-max/async-staging env wiring.
+- [x] Telemetry script captures PCIe/TDR/NUMA/CPU structured data.
+- [x] Regression audit script supports CLI + richer metadata while preserving gate semantics.
+- [x] Docs reconciled for no-op/unverified flags.
+- [x] Python syntax/tests pass for touched scripts.
