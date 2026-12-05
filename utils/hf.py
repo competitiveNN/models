@@ -8,12 +8,14 @@ Usage:
     python hf.py download <user>/<model_name>
     python hf.py download <user>/<model_name> --quantization <quant>
     python hf.py download <model_name> --quantization <quant>
+    python hf.py download <model_name> --exclude-files <regex>[,<regex>...]
     python hf.py delete <model_dir> [--force]
 
 Examples:
     python hf.py download llama-2-7b-chat
     python hf.py download microsoft/DialoGPT-medium
     python hf.py download llama-2-7b-chat --quantization Q4_K_M
+    python hf.py download llama-2-7b-chat --exclude-files 'safetensors$,\\.pth$'
     python hf.py delete llama-2-7b-chat
     python hf.py delete llama-2-7b-chat --force
 """
@@ -126,6 +128,66 @@ def list_repo_files(repo_id):
     except Exception as e:
         print(f"Error listing files in {repo_id}: {e}")
         return []
+
+
+def parse_exclude_files(patterns_arg):
+    """
+    Parse a comma-separated list of regex patterns used to exclude files.
+
+    Matching is case-insensitive by default. A pattern can opt back into
+    case-sensitive matching with a scoped inline flag, e.g. '(?-i:README)'.
+
+    Blank entries (e.g. from a trailing comma) are ignored. Invalid regexes
+    abort the run with an error message.
+
+    Args:
+        patterns_arg: Comma-separated regex patterns (or None)
+
+    Returns:
+        list: List of (pattern, compiled_regex) tuples
+    """
+    if not patterns_arg:
+        return []
+
+    compiled = []
+    for raw in patterns_arg.split(","):
+        pattern = raw.strip()
+        if not pattern:
+            continue
+        try:
+            compiled.append((pattern, re.compile(pattern, re.IGNORECASE)))
+        except re.error as e:
+            print(f"✗ Invalid --exclude-files regex '{pattern}': {e}")
+            sys.exit(1)
+    return compiled
+
+
+def filter_excluded_files(files, exclude_patterns):
+    """
+    Split files into kept/excluded based on the exclusion regexes.
+
+    The regex is searched (not matched) against the full repo-relative path, so
+    patterns like 'safetensors' or '\\.bin$' work without anchoring. Matching
+    ignores case unless the pattern opts out via '(?-i:...)'.
+
+    Args:
+        files: List of repo-relative file paths
+        exclude_patterns: List of (pattern, compiled_regex) tuples
+
+    Returns:
+        tuple: (kept_files, excluded_files)
+    """
+    if not exclude_patterns:
+        return list(files), []
+
+    kept = []
+    excluded = []
+    for f in files:
+        if any(rx.search(f) for _, rx in exclude_patterns):
+            excluded.append(f)
+        else:
+            kept.append(f)
+    return kept, excluded
 
 
 def get_file_sizes(repo_id, files):
@@ -926,7 +988,7 @@ def check_repo_exists(repo_id):
         return False
 
 
-def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=None, format_type="auto", files=None):
+def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=None, format_type="auto", files=None, exclude_files=None):
     """
     Download model from Hugging Face Hub.
     
@@ -937,6 +999,7 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
         exclude_quantizations: List of quantization types to exclude
         format_type: Model format ('auto', 'gguf', 'openvino')
         files: Pre-fetched list of files (optional, will fetch if not provided)
+        exclude_files: List of (pattern, compiled_regex) tuples; matching files are skipped
     """
     print(f"Analyzing repository: {repo_id}")
     
@@ -945,6 +1008,18 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
         files = list_repo_files(repo_id)
         if not files:
             print(f"✗ Could not list files in repository {repo_id}")
+            sys.exit(1)
+
+    # Drop files matching --exclude-files before any format detection/selection
+    files, excluded_files = filter_excluded_files(files, exclude_files or [])
+    if excluded_files:
+        print(f"Excluding {len(excluded_files)} file(s) matching:")
+        for pattern, _ in (exclude_files or []):
+            print(f"  - /{pattern}/")
+        for f in sorted(excluded_files):
+            print(f"    {f}")
+        if not files:
+            print("✗ All repository files were excluded; nothing to download.")
             sys.exit(1)
 
     file_sizes = get_file_sizes(repo_id, files)
@@ -1103,6 +1178,7 @@ def main():
   hf.py download llama-2-7b-chat --quantization Q4_K_M
   hf.py download unsloth/llama-2-7b-bnb-4bit --quantization UD-Q8_0
   hf.py download llama-2-7b-chat --exclude-quantization Q2_K --exclude-quantization Q3_K_S
+  hf.py download llama-2-7b-chat --exclude-files 'safetensors$,\\.pth$'
   hf.py download intel/llama-2-7b-chat-int4-ov --format openvino
   hf.py delete llama-2-7b-chat
   hf.py delete llama-2-7b-chat --force"""
@@ -1123,6 +1199,7 @@ def main():
     download_parser.add_argument("--list-files", "-l", action="store_true", help="List all .gguf files in the repository without downloading")
     download_parser.add_argument("--exclude-quantization", "-e", action="append", help="Exclude specific quantization types (can be used multiple times)")
     download_parser.add_argument("--format", "-f", choices=["auto", "gguf", "openvino"], default="auto", help="Model format to download (default: auto-detect)")
+    download_parser.add_argument("--exclude-files", metavar="REGEX[,REGEX...]", help="Comma-separated list of regex patterns (case-insensitive); files whose path matches any pattern are skipped (e.g. 'safetensors$,\\.bin$')")
 
     # Delete subcommand
     delete_parser = subparsers.add_parser(
@@ -1139,6 +1216,9 @@ def main():
         # Backward-compat shim: allow old usage "hf.py <model>" without subcommand
         # (Handled by required subparsers, so this is the only path)
 
+        # Compile --exclude-files regexes up front so bad patterns fail fast
+        exclude_files = parse_exclude_files(args.exclude_files)
+
         # Parse the model input
         user, model_name, base_repo_id = parse_model_path(args.model, args.user)
         repo_id = base_repo_id
@@ -1151,9 +1231,14 @@ def main():
         # If user wants to list files, do that and exit
         if args.list_files:
             files = list_repo_files(repo_id)
+            files, excluded_files = filter_excluded_files(files, exclude_files)
             detected_format = detect_model_format(files)
             print(f"Repository format: {detected_format}")
             print(f"Total files: {len(files)}")
+            if excluded_files:
+                print(f"Excluded by --exclude-files ({len(excluded_files)}):")
+                for file in sorted(excluded_files):
+                    print(f"  - {file}")
             gguf_files = [f for f in files if f.endswith('.gguf')]
             openvino_files = [f for f in files if f.endswith(('.xml', '.bin')) and ('openvino' in f.lower() or f.endswith('.xml'))]
             if gguf_files:
@@ -1199,7 +1284,7 @@ def main():
                 sys.exit(0)
 
         Path(local_dir).mkdir(exist_ok=True)
-        download_model(repo_id, local_dir, quantization, exclude_quantizations, detected_format, files)
+        download_model(repo_id, local_dir, quantization, exclude_quantizations, detected_format, files, exclude_files)
 
     elif args.command == "delete":
         model_dir_name = args.model_dir.rstrip("/")

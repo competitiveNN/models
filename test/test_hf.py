@@ -6,6 +6,35 @@ Test script for hf.py argument parsing and file matching logic.
 import sys
 import os
 import re
+import importlib.util
+import types
+
+HF_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "utils", "hf.py")
+
+
+def load_hf_module():
+    """Import utils/hf.py, stubbing optional runtime deps (requests, tqdm)."""
+    if not _importable("requests"):
+        sys.modules.setdefault("requests", types.ModuleType("requests"))
+    if not _importable("tqdm"):
+        tqdm_stub = types.ModuleType("tqdm")
+        tqdm_stub.tqdm = lambda *a, **k: None
+        sys.modules.setdefault("tqdm", tqdm_stub)
+
+    spec = importlib.util.spec_from_file_location("hf_under_test", HF_PATH)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _importable(name):
+    """True if a module is already loaded or resolvable by importlib."""
+    if name in sys.modules:
+        return True
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
 
 def parse_model_path(model_input, default_user="unsloth"):
     """
@@ -193,9 +222,104 @@ def test_detect_model_format():
     assert detect_model_format(other_files) == "other"
     print("✓ Other format detection: OK")
 
+def test_parse_exclude_files():
+    """Test parsing of the comma-separated --exclude-files regex list."""
+    print("\nTesting parse_exclude_files...")
+
+    helpers = load_hf_module()
+    parse_exclude_files = helpers.parse_exclude_files
+
+    # No flag -> no patterns
+    assert parse_exclude_files(None) == []
+    assert parse_exclude_files("") == []
+    print("✓ Empty input: OK")
+
+    # Comma separated patterns, whitespace tolerated, blank entries ignored
+    patterns = parse_exclude_files(r" safetensors$ , ^assets/ , , \.bin$ ")
+    assert [p for p, _ in patterns] == ["safetensors$", "^assets/", r"\.bin$"]
+    print("✓ Comma separated parsing: OK")
+
+    # Invalid regex aborts with exit code 1
+    try:
+        parse_exclude_files("[")
+        raise AssertionError("invalid regex should have exited")
+    except SystemExit as e:
+        assert e.code == 1
+    print("✓ Invalid regex rejected: OK")
+
+
+def test_filter_excluded_files():
+    """Test filtering of repository files by the --exclude-files regexes."""
+    print("\nTesting filter_excluded_files...")
+
+    helpers = load_hf_module()
+    parse_exclude_files = helpers.parse_exclude_files
+    filter_excluded_files = helpers.filter_excluded_files
+
+    files = [
+        "model.safetensors",
+        "config.json",
+        "tokenizer.json",
+        "README.md",
+        "Q4_K_M/model-Q4_K_M.gguf",
+        "MTP/mtp-Q4_K_M.gguf",
+        "mmproj-F16.gguf",
+        "assets/logo.png",
+    ]
+
+    # No patterns -> nothing excluded
+    kept, excluded = filter_excluded_files(files, [])
+    assert kept == files
+    assert excluded == []
+    print("✓ No patterns: OK")
+
+    # Single pattern
+    patterns = parse_exclude_files(r"\.safetensors$")
+    kept, excluded = filter_excluded_files(files, patterns)
+    assert excluded == ["model.safetensors"]
+    assert "model.safetensors" not in kept
+    print("✓ Single pattern: OK")
+
+    # Multiple patterns, matched anywhere in the path
+    patterns = parse_exclude_files(r"\.safetensors$,Q4_K_M\.gguf$,^assets/")
+    kept, excluded = filter_excluded_files(files, patterns)
+    assert sorted(excluded) == sorted([
+        "model.safetensors",
+        "Q4_K_M/model-Q4_K_M.gguf",
+        "MTP/mtp-Q4_K_M.gguf",
+        "assets/logo.png",
+    ])
+    assert "config.json" in kept and "tokenizer.json" in kept
+    assert "mmproj-F16.gguf" in kept
+    print("✓ Multiple patterns: OK")
+
+    # Excluding everything leaves no files
+    patterns = parse_exclude_files(".*")
+    kept, excluded = filter_excluded_files(files, patterns)
+    assert kept == []
+    assert len(excluded) == len(files)
+    print("✓ Exclude-all: OK")
+
+    # Case-insensitive matching by default
+    patterns = parse_exclude_files(r"readme\.md")
+    kept, excluded = filter_excluded_files(["README.md", "readme.md", "ReadMe.MD", "config.json"], patterns)
+    assert sorted(excluded) == sorted(["README.md", "readme.md", "ReadMe.MD"])
+    assert kept == ["config.json"]
+    print("✓ Case-insensitive by default: OK")
+
+    # Case-sensitive via scoped inline flag
+    patterns = parse_exclude_files(r"(?-i:README\.md)")
+    kept, excluded = filter_excluded_files(["README.md", "readme.md", "ReadMe.MD", "config.json"], patterns)
+    assert excluded == ["README.md"]
+    assert sorted(kept) == sorted(["readme.md", "ReadMe.MD", "config.json"])
+    print("✓ Case-sensitive override: OK")
+
+
 if __name__ == "__main__":
     test_parse_model_path()
     test_find_quantized_files()
     test_categorize_gguf_files()
     test_detect_model_format()
+    test_parse_exclude_files()
+    test_filter_excluded_files()
     print("\n✓ All tests passed!")
