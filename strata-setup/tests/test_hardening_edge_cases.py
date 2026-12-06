@@ -30,7 +30,7 @@ def test_observability_dashboard_handles_missing_reports(tmp_path):
     r = run([sys.executable, str(SCRIPTS / "observability_dashboard.py"), "--output", str(out)], cwd=tmp_path)
     assert r.returncode == 0, r.stdout + r.stderr
     data = json.loads(out.read_text())
-    assert data["status"] == "HEALTHY"
+    assert data["status"] == "aggregated"
     assert "collected_reports" in data
     # In empty dir, it should just have an empty or minimal reports list
     assert isinstance(data["collected_reports"], list)

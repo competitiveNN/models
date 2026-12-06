@@ -24,8 +24,11 @@ def test_observability_dashboard_writes_report(tmp_path):
     r = run([sys.executable, str(SCRIPTS / "observability_dashboard.py"), "--output", str(out)])
     assert r.returncode == 0, r.stdout + r.stderr
     data = json.loads(out.read_text())
-    assert data["status"] == "HEALTHY"
+    assert data["status"] == "aggregated"
     assert "metrics_summary" in data
-    assert data["metrics_summary"]["decode_tok_s"] >= 50.0
-    assert data["metrics_summary"]["prefill_64k_tok_s"] >= 2000.0
+    # No throughput is invented when no measurement source is present.
+    assert data["metrics_summary"]["decode_tok_s"] is None
+    assert data["metrics_summary"]["prefill_64k_tok_s"] is None
+    assert data["metrics_summary"]["vram_usage_pct"] is None
+    assert data["metrics_summary"]["thermal_status"] is None
     assert out.exists()

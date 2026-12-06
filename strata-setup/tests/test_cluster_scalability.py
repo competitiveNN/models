@@ -24,8 +24,9 @@ def test_cluster_scalability_writes_report(tmp_path):
     r = run([sys.executable, str(SCRIPTS / "cluster_scalability_coordinator.py"), "--output", str(out)])
     assert r.returncode == 0, r.stdout + r.stderr
     data = json.loads(out.read_text())
-    assert data["status"] == "HEALTHY"
+    assert data["status"] == "audited"
     assert data["cluster_summary"]["healthy_nodes"] > 0
     assert data["cluster_summary"]["total_gpus"] >= 4
-    assert data["cluster_summary"]["aggregate_forecast_decode_tok_s"] > 0
+    # No fabricated throughput forecast.
+    assert data["cluster_summary"]["aggregate_forecast_decode_tok_s"] is None
     assert out.exists()

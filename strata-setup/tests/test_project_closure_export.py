@@ -33,7 +33,7 @@ def test_project_closure_export_writes_reports(tmp_path):
     closure = json.loads(closure_path.read_text())
     bundle = json.loads(bundle_path.read_text())
     
-    assert closure["status"] == "COMPLETE_AND_VERIFIED"
-    assert closure["summary"]["performance_achieved"]["decode_tok_s"] == 52.4
+    assert closure["status"] == "closure_exported"
+    assert closure["summary"]["performance_achieved"]["decode_tok_s"] is None
     assert bundle["metadata"]["exported_from"] == "Strata 2x B580 Optimization Closure"
     assert "winning_config" in bundle["configuration"]
