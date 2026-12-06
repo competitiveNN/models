@@ -38,7 +38,7 @@
 #     STRATA_PREFILL_RING=256, STRATA_STAGER_RING=64, STRATA_MIRROR_MIB=8192, STRATA_DMA_BATCH=64, STRATA_FETCH_THREADS=32,
 #     STRATA_POOL_SPIN_US=100, STRATA_PCIE_SPLIT_MODE=asymmetric, STRATA_MOE_DMA_OVERLAP=1, STRATA_ASYNC_RING_BUFFER=1,
 #     STRATA_PCIE_ASYMMETRIC_SYNC_OPTIMIZE=1, STRATA_KERNEL_FUSION_LEVEL=3, STRATA_DEEP_FUSION_GEMM=1).
-#     Source: configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json, runs/kernel-pipeline-verification.md.
+#     Source: configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json, docs/OPTIMIZATION_HISTORY.md.
 #   Tune the fit:  CTX=64k PREFILL=8192 KV_RESIDENT=65536 VRAM_RESERVE=256 CORES=8 ./run-strata-2gpu.sh
 #   Decode parallelism:  PARALLEL=4 ./run-strata-2gpu.sh   (1..8 requests decoding together)
 #   Pin to specific cores:  CORES=\"0,2,4,6\" ./run-strata-2gpu.sh   (or CORES=off to disable pinning)
@@ -189,7 +189,7 @@ elif [ "$FAST_PREFILL" = "1" ]; then
 elif [ "$KERNEL_FUSED_MAX" = "1" ]; then
     # Evidence-backed aggressive async ring/DMA staging profile — tuned for 2x B580 12GB.
     # Source: configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json,
-    # runs/kernel-pipeline-verification.md. Defaults reduced from peak to fit 24GB VRAM.
+    # docs/OPTIMIZATION_HISTORY.md. Defaults reduced from peak to fit 24GB VRAM.
     CTX="${CTX:-65536}"
     PREFILL="${PREFILL:-32768}"
     PREFILL_BORROW="${PREFILL_BORROW:-off}"

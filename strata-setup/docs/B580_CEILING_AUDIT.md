@@ -39,8 +39,10 @@
 ### 2.4 P2P Access (Verified — NO)
 - Level-Zero `zeDeviceCanAccessPeer()` returns **NO** in both directions.
 - No direct GPU-to-GPU memory access; all cross-GPU transfers route through host memory.
-- **Tensor Parallelism (TP=2) with AllReduce is impossible** without P2P or NVLink-equivalent fabric.
-- Any TP=2 implementation would require host-staged AllReduce, adding ~2× PCIe latency.
+- **TP=2 therefore cannot use device-to-device all-reduce.** It is implemented in the SYCL
+  port as a **host-staged** all-reduce (D2H → host add → H2D), verified lossless
+  (`docs/QWEN4_35B_B580_RESULTS.md`): correct but slower than 1-GPU and than the layer split,
+  so it is a VRAM-capacity mode rather than a throughput mode.
 
 ### 2.4 Compute Bound
 - 20 SMs @ 2.85 GHz per GPU = ~1.27 ms/layer.
@@ -69,13 +71,14 @@ The following flags were **removed** from `run-strata-2gpu.sh` because they do n
 | Async adapt / checkpoint parking | XeMaya | PENDING (env exposed but not in binary) |
 | Split overlap | basalt | DONE-WIRED (measured worse: 8.4 vs 10.2 tok/s) |
 | `--prefill-main` (whole prompt on big card) | ExTV/strata-5090-4070 | NOT PORTABLE (needs SYCL session-copy rework) |
-| Tensor-parallel decode | Strata-rdna3 | NOT PORTABLE (needs SYCL allreduce + head/expert split) |
+| Tensor-parallel decode | Strata-rdna3 | **IMPLEMENTED** in the SYCL port as host-staged all-reduce (`--tp 2`), lossless but slower than the layer split |
 
 ## 4. Conclusion
 The target of **~50 tok/s decode** and **≥2000 tok/s prefill** at 64k context **cannot be achieved** on 2× 12GB Intel Arc B580 with the current Strata SYCL engine (0.1.59) due to:
 1. **PCIe bandwidth ceiling** (21 GB/s total, ~9.5 tok/s effective max for streamed experts).
 2. **VRAM residency ceiling** (35.4% resident, 64.6% streamed).
-3. **TDR watchdog** (10 s hard limit, prevents deep pipelining).
-4. **Lack of TP=2 primitives** in the SYCL engine (no allreduce, no head/expert tensor splitting).
+3. **TDR watchdog** (5000 ms hard limit, prevents deep pipelining).
+4. **No P2P fabric**: every cross-GPU exchange is host-staged and pinned by the x4 card, so
+   TP=2 and the layer split both pay a PCIe tax (the split moves only `h`, ~5 µs/token).
 
 **Recommended action:** Accept the hardware ceiling (~12 tok/s decode, ~1060 tok/s prefill at 64k) or upgrade to a platform with symmetric high-bandwidth interconnect (e.g., NVLink, PCIe 5.0 x16, or larger VRAM).
