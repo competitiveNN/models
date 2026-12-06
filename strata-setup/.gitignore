@@ -5,6 +5,7 @@ models/**/*
 
 # Build artifacts & temporary files
 tmpcore/
+build/
 *.out
 *.log
 *.bak
