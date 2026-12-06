@@ -12,15 +12,25 @@ ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "runs"
 
 
+def _load_json(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _load_lines(path: Path) -> list[str]:
+    try:
+        return path.read_text().splitlines()
+    except OSError:
+        return []
+
+
 def generate_dashboard(bench_path: Path | None = None, telemetry_path: Path | None = None) -> str:
     bench_file = bench_path or (RUNS / "bench-results.json")
     telemetry_file = telemetry_path or (RUNS / "metrics.prom")
-    data: dict = {}
-    if bench_file.exists():
-        data = json.loads(bench_file.read_text())
-    telemetry_lines: list[str] = []
-    if telemetry_file.exists():
-        telemetry_lines = telemetry_file.read_text().splitlines()
+    data = _load_json(bench_file) if bench_file.exists() else {}
+    telemetry_lines = _load_lines(telemetry_file) if telemetry_file.exists() else []
 
     lines = ["# Strata 2x B580 TP2 Dashboard", ""]
     if "benchmarks" in data:
