@@ -19,9 +19,15 @@ for d in /sys/bus/pci/devices/*; do
   [ "$(cat "$d/class")" = "0x030000" ] || continue
   dev=$(basename "$d")
   gpu_count=$((gpu_count + 1))
-  width=$(cat "$d/current_link_width" 2>/dev/null || echo 0)
-  speed=$(cat "$d/current_link_speed" 2>/dev/null || echo unknown)
-  gpu_json="$gpu_json{\"slot\":\"$dev\",\"width\":\"$width\",\"speed\":\"$speed\"},"
+  # The CPU-facing link is the root port above the card. The endpoint's own link
+  # reads x1 while the card is idle and says nothing about host bandwidth
+  # (dev0 is x8 @ PCIe 4.0 and dev1 x4 on this rig).
+  host_dev=$(readlink -f "$d" | grep -oE '[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]' | head -1)
+  host_base="/sys/bus/pci/devices/$host_dev"
+  host_width=$(cat "$host_base/current_link_width" 2>/dev/null || echo unknown)
+  host_max_width=$(cat "$host_base/max_link_width" 2>/dev/null || echo unknown)
+  host_speed=$(cat "$host_base/current_link_speed" 2>/dev/null || echo unknown)
+  gpu_json="$gpu_json{\"slot\":\"$dev\",\"host_port\":\"$host_dev\",\"host_width\":\"$host_width\",\"host_max_width\":\"$host_max_width\",\"host_speed\":\"$host_speed\"},"
 done
 gpu_json="[${gpu_json%,}]"
 [ "$gpu_count" -ge 2 ] || { echo "FAIL: expected 2 Intel GPUs, found $gpu_count" >&2; fail=1; }
