@@ -121,6 +121,29 @@ class TestArtifactReaders(unittest.TestCase):
                 finally:
                     mod.CONFIG_PATH = original
 
+    def test_expert_cache_tuner_survives_a_malformed_config(self):
+        mod = _load(SCRIPTS_DIR / "b580_expert_cache_tuner.py", "b580_expert_cache_tuner")
+        cwd = Path.cwd()
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "configs").mkdir()
+            (Path(d) / "configs" / "strata-swift-iq3_xxs-2gpu-kernel-fused-max.json").write_text("{ not json")
+            import os
+            os.chdir(d)
+            try:
+                mod.optimize_profile()  # must not raise
+            finally:
+                os.chdir(cwd)
+
+    def test_final_optimization_validator_reports_a_missing_summary(self):
+        mod = _load(SCRIPTS_DIR / "final_optimization_validator.py", "final_optimization_validator")
+        with tempfile.TemporaryDirectory() as d:
+            original = mod.SUMMARY_PATH
+            mod.SUMMARY_PATH = Path(d) / "missing.json"
+            try:
+                self.assertEqual(mod.validate_artifacts(), 1)
+            finally:
+                mod.SUMMARY_PATH = original
+
 
 class TestCliErrorPaths(unittest.TestCase):
     def test_sweep_plan_rejects_malformed_knobs(self):

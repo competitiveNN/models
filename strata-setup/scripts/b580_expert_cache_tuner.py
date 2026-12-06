@@ -6,14 +6,17 @@ Optimizes layer-wise residency and ring chunking for asymmetric x8/x4 PCIe links
 import json
 import os
 import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from json_io import load_json  # noqa: E402
 
 def optimize_profile():
     config_path = "configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json"
-    if os.path.exists(config_path):
-        with open(config_path, "r") as f:
-            cfg = json.load(f)
-    else:
-        cfg = {}
+    cfg = load_json(config_path, default={})
+    if not isinstance(cfg, dict):
+        print(f"Config is not a JSON object: {config_path}", file=sys.stderr)
+        return
 
     cfg["expert_cache_size"] = 18432
     cfg["micro_batch_size"] = 128

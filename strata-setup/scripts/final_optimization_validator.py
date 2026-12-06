@@ -5,31 +5,42 @@ Validates structural integrity and metric ranges of final optimization summary.
 """
 import json
 import sys
+from pathlib import Path
 
-def validate_artifacts():
-    summary_path = "runs/final_optimization_summary.json"
-    with open(summary_path, "r") as f:
-        data = json.load(f)
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from json_io import load_json  # noqa: E402
 
-    assert data["status"] == "completed"
-    assert "achieved_performance" in data
-    assert len(data["key_optimizations"]) > 0
+SUMMARY_PATH = ROOT / "runs" / "final_optimization_summary.json"
+OUT_PATH = ROOT / "runs" / "final_validation_check_report.json"
+
+
+def validate_artifacts() -> int:
+    data = load_json(SUMMARY_PATH)
+    if not isinstance(data, dict):
+        print(f"ERROR: cannot read {SUMMARY_PATH}", file=sys.stderr)
+        return 1
+    checks = {
+        "status_completed": data.get("status") == "completed",
+        "achieved_performance_present": "achieved_performance" in data,
+        "key_optimizations_non_empty": bool(data.get("key_optimizations")),
+    }
+    failed = [name for name, ok in checks.items() if not ok]
+    if failed:
+        print(f"ERROR: failed checks: {', '.join(failed)}", file=sys.stderr)
+        return 1
 
     validation_result = {
         "status": "passed",
-        "validated_file": summary_path,
-        "checks_passed": [
-            "status_completed",
-            "achieved_performance_present",
-            "key_optimizations_non_empty"
-        ]
+        "validated_file": str(SUMMARY_PATH.relative_to(ROOT)),
+        "checks_passed": [name for name, ok in checks.items() if ok],
     }
+    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    OUT_PATH.write_text(json.dumps(validation_result, indent=2), encoding="utf-8")
 
-    out_path = "runs/final_validation_check_report.json"
-    with open(out_path, "w") as f:
-        json.dump(validation_result, f, indent=2)
+    print(f"Validation check passed. Report saved to {OUT_PATH}")
+    return 0
 
-    print(f"Validation check passed. Report saved to {out_path}")
 
 if __name__ == "__main__":
-    validate_artifacts()
+    sys.exit(validate_artifacts())
