@@ -29,6 +29,7 @@ runs/sweep-grid-*.json
 runs/sweep-r*-*.json
 runs/xpu-measurement-*.*
 runs/bench-*.json
+runs/profiling_history/
 
 # External directories (not part of this repo)
 ghcr-engine/
