@@ -12,6 +12,15 @@ import b580_pcie_topology as probe  # noqa: E402
 
 
 class TestB580PCIeTopology(unittest.TestCase):
+    def test_read_text_handles_missing_and_error(self):
+        self.assertIsNone(probe._read_text(Path("/does/not/exist/numa_node")))
+
+        class Boom(Path):
+            def read_text(self):
+                raise OSError("boom")
+
+        self.assertIsNone(probe._read_text(Boom("/x")))
+
     def test_probe_structure(self):
         data = probe.probe_pcie()
         self.assertIn("devices", data)
