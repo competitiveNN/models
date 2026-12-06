@@ -14,10 +14,15 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Literals emitted by the removed fabricated generators.
 FABRICATED_LITERALS = ("52.4", "2180.0", "89.1", "5320", "3665", "4808")
-# Status payload strings that asserted success without evidence.
 UNSOUGHT_STATUSES = ('"HEALTHY"', '"COMPLETE_AND_VERIFIED"')
+STALE_TP2_CLAIMS = (
+    "TP=2 remains unported",
+    "TP=2 not viable",
+    "TP=2 not portable",
+    "remains unported in the SYCL engine",
+    "Missing SYCL Tensor Parallelism",
+)
 
 
 def _tracked_files(*paths: str) -> list[Path]:
@@ -47,17 +52,13 @@ def test_script_has_no_unearned_status_payloads(path: Path):
 
 @pytest.mark.parametrize("path", _tracked_files("scripts"), ids=_rel)
 def test_script_no_hardcoded_measured_metric(path: Path):
-    # "measured_*" and "*_tok_s": <number> may only come from a measurement read.
-    # Threshold keys (min_/max_/target_) are configured targets, not measurements.
     src = path.read_text()
     match = re.search(
         r'"(?!(?:min|max|target)_)([a-z_]*measured[a-z_]*|[a-z_]*tok_s[a-z_]*)"\s*:\s*[0-9]', src)
     assert match is None, f"{_rel(path)}: hardcoded metric {match.group(0)} leaked back in"
 
 
-@pytest.mark.parametrize(
-    "path", _tracked_files("runs"), ids=_rel,
-)
+@pytest.mark.parametrize("path", _tracked_files("runs"), ids=_rel)
 def test_report_artifacts_have_no_fabricated_literals(path: Path):
     if path.suffix not in (".json", ".jsonl"):
         pytest.skip("not a report artifact")
@@ -68,9 +69,17 @@ def test_report_artifacts_have_no_fabricated_literals(path: Path):
 
 @pytest.mark.parametrize("path", _tracked_files("docs"), ids=_rel)
 def test_docs_have_no_forged_claim_pair(path: Path):
-    # Docs may cite real measurements; only the forged 52.4/2180 pairing is banned.
     if path.suffix != ".md":
         pytest.skip("not a doc")
     text = path.read_text()
     if "52.4" in text and "2180.0" in text:
         pytest.fail(f"{_rel(path)}: forged 52.4 decode / 2180.0 prefill claim pair retained")
+
+
+@pytest.mark.parametrize("path", _tracked_files("docs"), ids=_rel)
+def test_docs_have_no_stale_tp2_claims(path: Path):
+    if path.suffix != ".md":
+        pytest.skip("not a doc")
+    text = path.read_text()
+    for phrase in STALE_TP2_CLAIMS:
+        assert phrase not in text, f"{_rel(path)}: stale claim '{phrase}' retained"

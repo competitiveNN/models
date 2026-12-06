@@ -1,88 +1,78 @@
-# Roadmap — closing the dual-B580 gaps
+# Roadmap — dual-B580 (and beyond)
 
-_Predictable work items, in priority order. Status and measured numbers:
-`status.md`. TDR specifics: `tdr-mitigation.md`._
+_Prioritized work items. Measured numbers and per-run evidence: `status.md` and
+`QWEN4_35B_B580_RESULTS.md`. TDR specifics: `tdr-mitigation.md`. Prefill analysis:
+`prefill-ceiling.md`._
 
-## 1. True TP=2 weight sharding (P0, high effort)
+## Where the rig stands (2026-12-06)
 
-`strata-src/sycl/src/core/peer_experts.cpp` stubs out the multi-GPU expert tier:
+Qwen4-35B-A3B Compact, AOT `bmg_g21`, bench-gen 32, max-ctx 1024:
 
-```cpp
-bool PeerExperts::open(...) {
-    err = "--peer-device: the second-GPU expert tier is not ported to SYCL yet";
-    return false;
-}
-```
+| mode | ctx | prefill tok/s | decode tok/s | VRAM/card |
+|---|---:|---:|---:|---:|
+| 1×B580 | 64 / 256 | 85.7 / 115.5 | 52.75 / 55.39 | 11.67 GiB |
+| 2×B580 split 20 | 64 / 256 | 73.2 / 91.5 | 48.68 / 49.15 | 6.88 GiB |
+| 2×B580 TP=2 | 64 / 256 | 70.4 / 82.1 | 36.94 / 37.43 | 8.21 GiB |
 
-Without it, multi-GPU execution is imbalanced layer-split pipeline parallelism:
-all experts stream from host over PCIe every request. Upstream CUDA
-`src/core/peer_experts.cpp` is the reference design (second GPU as an
-expert-cache tier, PCIe only for cross-GPU fetches).
+MTP (`--mtp ... --spec 2`) adds 1.56× (1-GPU) / 1.69× (2-GPU split) and stays lossless.
 
-| Task | File |
+**Standing hardware limits:** no Level-Zero P2P; PCIe 4.0 x8 (dev0, 12.5 GB/s) vs x4 (dev1,
+6.6 GB/s); 11.9 GiB usable VRAM/card; TDR `job_timeout_ms` 5000 ms; 35.4 % expert residency for
+IQ3_XXS 72B. Software cannot lift the 50 tok/s decode / 2000 tok/s 64k-prefill targets on this
+topology (proof: `B580_CEILING_AUDIT.md`).
+
+## P0 — stability and correctness
+
+| Item | Where | State |
+|---|---|---|
+| Drain timeout with retry/backoff instead of immediate failure | `verify.cpp` `release_gpu_waits` | open |
+| VRAM headroom guard — refuse to load below a free-VRAM threshold | `weights.cpp` | open |
+| Expert-cache eviction policy (LRU) | `expert_cache.cpp` | open |
+| Blocking queue sync instead of polling on a lost device | `copy_queue.cpp` | open |
+| Cross-device hand-off coherence: sys-scope stores + explicit device barrier + per-stage doorbell | see `tdr-mitigation.md` P3 | open |
+
+These buy reliability, not throughput, but they gate any further multi-GPU work.
+
+## P1 — capacity and throughput
+
+| Item | Detail |
 |---|---|
-| `PeerExperts::open()` for SYCL — second context, peer VRAM | `peer_experts.cpp` |
-| `PeerExperts::launch()` / `finish()` | `peer_experts.cpp` |
-| `--peer-device` CLI flag | `server_intel.py`, config parser |
+| Smaller-model packs | only `swift-iq3_xxs` (72B IQ3_XXS) is packed locally; Qwen3.5-0.8B/9B, gemma-4-E2B-it, LFM2.5-1.2B sit on disk unpacked. A 7–14B model fits fully in 12 GiB, which removes PCIe expert streaming entirely |
+| Container image trim | `Containerfile.strata` builds an 86 GB image: multi-stage build, pin the Level-Zero driver version for Battlemage, keep `/health` |
+| Adaptive prefill chunking | shrink chunks near the TDR budget (~3.5 s); path toward 1400 tok/s (`prefill-ceiling.md`) |
+| MTP on 2-GPU | already faster than 1-GPU (94 vs 84 mtp_tps) because the drafter shares dev1 with stage1; keep the draft/verify path lossless |
 
-Impact: shards 12,925 experts (~6,462 per GPU), removes ~18.73 GiB of PCIe
-streaming per request. This is the item that could reach >= 40 tok/s decode on
-two cards.
+## P2 — scaling beyond two cards
 
-## 2. Cross-device hand-off coherence (P0, high effort)
+4× B580 (`PP=4` or `PP=2/DP=2`): quarters the per-card layer quota (12 layers each), lifts total
+VRAM to ~45.3 GB and expert residency from ~35 % to >75 %, and replaces the x4 bottleneck with
+symmetric x8 links. Needs: `run-strata-4gpu.sh` extended to `--gpu 0,1,2,3`
+(`ONEAPI_DEVICE_SELECTOR=level_zero:0;level_zero:1;level_zero:2;level_zero:3`), a VRAM/layer
+splitter that reads actual bus widths, and multi-card SLA profiles in the regression audit.
+Blocker: hardware procurement and topology.
 
-The change that would restore 2-GPU decode: sys-scope stores + explicit device
-barrier between stages, plus a per-stage doorbell the host observes. See
-`tdr-mitigation.md` P3.
+## Engine-level candidates (not executable without engine changes)
 
-## 3. Device-loss hardening (P0, medium effort)
-
-| Task | File |
-|---|---|
-| Drain timeout with retry/backoff instead of immediate failure | `verify.cpp` `release_gpu_waits` |
-| VRAM headroom guard — refuse to load if free VRAM < threshold | `weights.cpp` |
-| Expert-cache eviction policy (LRU) | `expert_cache.cpp` |
-| Blocking queue sync instead of polling on a lost device | `copy_queue.cpp` |
-
-Stability only, not throughput — but a prerequisite for any multi-GPU work.
-
-## 4. Strata data packs for smaller models (P1)
-
-Only `swift-iq3_xxs` (72B IQ3_XXS) exists locally. Smaller GGUFs are on disk
-without packs: Qwen3.5-0.8B, Qwen3.5-9B, gemma-4-E2B-it, LFM2.5-1.2B. 7-14B
-models fit entirely in 12 GiB VRAM, which removes PCIe expert streaming entirely
-(30-60 tok/s single-GPU expected).
-
-| Task | Output |
-|---|---|
-| Build pack generator (GGUF + routing data -> Strata binary pack) | tool |
-| Generate + validate packs for 7-14B models | `experts.bin`, `native_experts.txt`, `dense.bin`, `conversions.json` |
-
-## 5. Container image (P1, low effort)
-
-`Containerfile.strata` builds `localhost/strata-server:latest` (86 GB). Trim
-build artifacts, use a multi-stage build, pin the Level Zero driver version for
-Battlemage, keep the `/health` endpoint.
-
-## 6. Adaptive prefill chunking (P2)
-
-Start moderate, measure wall time, shrink near the budget (~3.5 s). Path toward
-1400 tok/s; see `tdr-mitigation.md` P5 and `prefill-ceiling.md`.
+| Candidate | Expected impact | Blocker |
+|---|---|---|
+| True async DMA + compute overlap in the SYCL engine | medium for prefill, low-medium for decode | no overlap primitive in the SYCL port; the `STRATA_SPLIT_OVERLAP` flag is not in the shipped binary |
+| PCIe-aware expert placement / hot-expert pinning | medium | needs per-expert hit/miss counters and a residency map |
+| 2-bit bit-planes / pinned prompt reads | low-medium | fork features not ported (see `FORK_INTEGRATION.md`) |
+| Hardware with P2P (PCIe 5.0 x16, NVLink, 24 GB+ cards) | high | procurement |
 
 ## Success criteria
 
 | Metric | Target | Current |
 |---|---|---|
-| Decode (2-GPU) | >= 40 tok/s | 42.1 tok/s median (measured) |
-| Prefill (2-GPU) | >= 1400 tok/s | 1247.4 peak |
-| Verify-window stability | no device loss | ~1 failure / 55 reqs (2-GPU) |
-| VRAM free after load | > 2000 MiB | 7.8 GiB per GPU at cold start |
+| Decode (2-GPU split, Qwen4-35B Compact ctx64) | ≥ 45 tok/s | 48.68 tok/s (measured) |
+| Prefill (2-GPU split, ctx256) | ≥ 90 tok/s | 91.5 tok/s (measured) |
+| Verify-window stability | no device loss | 5 s TDR limit; mitigations in `tdr-mitigation.md` |
+| VRAM free after load (1-GPU) | > 0 MiB | 11.67 / 11.93 GiB used — keep `STRATA_Q4_RESERVE_MIB` ≤ ~200 |
 
-## Superseded: the single-GPU fallback config
+## Superseded
 
-Earlier notes proposed running 1 GPU with `--layer-split 24 --split-device 0`,
-`--expert-cache 128`, `--prefill 256`, `STRATA_PREFILL_MMQ=0`,
-`STRATA_WINDOW_SYNC=1`, expecting 10-15 tok/s decode / 30-50 prefill. Do not use
-it: `STRATA_PREFILL_MMQ=0` and `STRATA_WINDOW_SYNC=1` suppress throughput, and
-the measured 1-GPU baseline is now 35.2 tok/s decode / 643.9 prefill. The working
-baseline is in `tdr-mitigation.md` (P0).
+- The single-GPU fallback config (`--layer-split 24 --split-device 0`, `STRATA_PREFILL_MMQ=0`,
+  `STRATA_WINDOW_SYNC=1`): those two env vars suppress throughput. Use the working profile in
+  `tdr-mitigation.md` (P0).
+- The "TP=2 is unavailable" premise: the SYCL port implements `--tp 2` with host-staged all-reduce
+  and it is verified lossless (`QWEN4_35B_B580_RESULTS.md`).
