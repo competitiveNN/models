@@ -18,6 +18,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from json_io import load_jsonl  # noqa: E402
+
 SUMMARY = ROOT / "runs" / "sweep-summary.jsonl"
 
 # t-critical values for 95% CI, two-tailed, by degrees of freedom
@@ -93,11 +96,7 @@ def main():
     ap.add_argument("--tag", default=None, help="Filter to a single tag")
     args = ap.parse_args()
 
-    entries = []
-    for line in SUMMARY.read_text().splitlines():
-        if not line.strip():
-            continue
-        entries.append(json.loads(line))
+    entries = load_jsonl(SUMMARY)
 
     if args.tag:
         entries = [e for e in entries if e.get("tag") == args.tag]
@@ -120,12 +119,14 @@ def main():
     # Print table
     print(f"{'Tag':<45} {'Dec med':>8} {'Dec CI':>14} {'Dec CV%':>8} {'Pre med':>8} {'Pre CI':>14} {'Pre CV%':>8} {'Coh':>4}")
     print("-" * 120)
-    for r in sorted(results, key=lambda x: -x["median_decode"]):
+    for r in sorted(results, key=lambda x: -float(x["median_decode"] or 0)):
         d = r["decode"]
         p = r["prefill"]
         coh = "Y" if r["coherence_pass"] else "N"
-        print(f"{r['tag']:<45} {r['median_decode']:>8.1f} {d['ci_lo']:>6.1f}-{d['ci_hi']:<6.1f} {d['cv']:>7.1f}% "
-              f"{r['median_prefill']:>8.1f} {p['ci_lo']:>6.1f}-{p['ci_hi']:<6.1f} {p['cv']:>7.1f}% {coh:>4}")
+        print(f"{str(r['tag']):<45} {r['median_decode'] if r['median_decode'] is not None else 0.0:>8.1f} "
+              f"{d['ci_lo']:>6.1f}-{d['ci_hi']:<6.1f} {d['cv']:>7.1f}% "
+              f"{r['median_prefill'] if r['median_prefill'] is not None else 0.0:>8.1f} "
+              f"{p['ci_lo']:>6.1f}-{p['ci_hi']:<6.1f} {p['cv']:>7.1f}% {coh:>4}")
 
     if args.json_out:
         out_path = Path(args.json_out)

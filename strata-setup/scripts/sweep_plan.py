@@ -8,9 +8,12 @@ grid scripts.
 import argparse
 import itertools
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from json_io import load_json  # noqa: E402
 
 DEFAULT_BASE = {
     "SPEC": "4",
@@ -68,9 +71,17 @@ def main():
     base = DEFAULT_BASE
     knobs = DEFAULT_KNOBS
     if args.base:
-        base = {**base, **json.loads(Path(args.base).read_text())}
+        loaded = load_json(args.base)
+        if not isinstance(loaded, dict):
+            print(f"ERROR: cannot read base config {args.base}", file=sys.stderr)
+            return 2
+        base = {**base, **loaded}
     if args.knobs:
-        knobs = json.loads(Path(args.knobs).read_text())
+        loaded = load_json(args.knobs)
+        if not isinstance(loaded, dict):
+            print(f"ERROR: cannot read knob file {args.knobs}", file=sys.stderr)
+            return 2
+        knobs = loaded
 
     plan = generate_combinations(base, knobs)
     if args.max is not None:

@@ -20,6 +20,8 @@ import urllib.request
 
 PROD = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(PROD))
+sys.path.insert(0, os.path.join(REPO, "scripts"))
+from json_io import load_json  # noqa: E402
 PROMPT = ("Explain how a transformer neural network works, covering self-attention, "
           "multi-head attention, positional encoding and the feed-forward layers, "
           "in about six sentences.")
@@ -70,7 +72,13 @@ def main():
     ap.add_argument("--port", default="1235")
     args = ap.parse_args()
 
-    variants = json.load(open(args.variants)) if args.variants else DEFAULT_VARIANTS
+    variants = DEFAULT_VARIANTS
+    if args.variants:
+        loaded = load_json(args.variants)
+        if not isinstance(loaded, list) or not all(isinstance(v, dict) for v in loaded):
+            print(f"ERROR: variants file must be a list of objects: {args.variants}", file=sys.stderr)
+            return 2
+        variants = loaded
     results = []
     for v in variants:
         env = dict(os.environ)

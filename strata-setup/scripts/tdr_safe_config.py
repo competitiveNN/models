@@ -33,6 +33,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gpu_tools import find_xpu_smi  # noqa: E402
+from json_io import load_json  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.abspath(os.path.join(HERE, "..", "strata-src"))
@@ -99,7 +100,10 @@ def main():
     if not os.path.exists(tpl):
         print(f"tdr_safe_config: template not found: {tpl}", file=sys.stderr)
         return 2
-    cfg = json.load(open(tpl))
+    cfg = load_json(tpl)
+    if not isinstance(cfg, dict):
+        print(f"tdr_safe_config: template is not a JSON object: {tpl}", file=sys.stderr)
+        return 2
     args = list(cfg.get("args", []))
 
     gpus, totals = probe_gpus()

@@ -12,6 +12,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from json_io import load_json  # noqa: E402
+
 DIGEST_FILE = ROOT / "configs" / "strata-old-image-digest.json"
 IMAGE = "localhost/strata-old:latest"
 
@@ -59,7 +62,9 @@ def verify_digest() -> dict[str, Any]:
     """Verify the current image matches the pinned digest."""
     if not DIGEST_FILE.exists():
         return {"status": "error", "message": "No pinned digest found. Run --pin first."}
-    data = json.loads(DIGEST_FILE.read_text())
+    data = load_json(DIGEST_FILE)
+    if not isinstance(data, dict) or "digest" not in data:
+        return {"status": "error", "message": f"Pinned digest file is unreadable: {DIGEST_FILE}"}
     current = get_image_digest()
     if not current:
         return {"status": "error", "message": "Could not retrieve current image digest"}

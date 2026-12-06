@@ -22,6 +22,9 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from json_io import load_json  # noqa: E402
+
 RUNS_DIR = ROOT / "runs"
 BASELINE_FILE = RUNS_DIR / "baseline-2xb580.json"
 RESULTS_FILE = RUNS_DIR / "bench-results.json"
@@ -82,7 +85,10 @@ def ask_with_retry(url: str, prompt: str, max_tokens: int, timeout: float = 120,
                 capture_output=True, text=True, timeout=timeout,
             )
             if result.returncode == 0:
-                result_data = json.loads(result.stdout)
+                try:
+                    result_data = json.loads(result.stdout)
+                except ValueError:
+                    result_data = {"error": "server returned non-JSON body"}
                 break
             if attempt == retries - 1:
                 result_data = {"error": result.stderr.strip() or "curl failed"}
@@ -152,9 +158,7 @@ def save_results(results: dict[str, Any], path: Path) -> None:
 
 
 def load_results(path: Path) -> dict[str, Any] | None:
-    if path.exists():
-        return json.loads(path.read_text())
-    return None
+    return load_json(path)
 
 
 def compare_with_baseline(current: dict, baseline: dict, threshold: float = 0.15) -> tuple[bool, list[str]]:

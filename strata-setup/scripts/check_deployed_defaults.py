@@ -23,6 +23,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from json_io import load_jsonl  # noqa: E402
+
 SCRIPT = ROOT / "run-strata-2gpu.sh"
 SUMMARY = ROOT / "runs" / "sweep-summary.jsonl"
 WINNER_TAG = "r3-spec4-ec8192-pw2-ppr4-pool20-int8"
@@ -54,15 +57,8 @@ def parse_shell_defaults(script_text):
 
 
 def load_entries():
-    """Load all entries from sweep-summary.jsonl."""
-    entries = []
-    if not SUMMARY.exists():
-        return entries
-    for line in SUMMARY.read_text().splitlines():
-        if not line.strip():
-            continue
-        entries.append(json.loads(line))
-    return entries
+    """Load all entries from sweep-summary.jsonl, skipping malformed lines."""
+    return load_jsonl(SUMMARY)
 
 
 def find_entry(tag):
