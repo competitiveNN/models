@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import time
 from typing import Any
@@ -42,29 +43,50 @@ def _run(cmd: list[str], timeout: float = 10.0) -> dict[str, Any]:
         return {"ok": False, "error": str(e)}
 
 
+def _find_xpu_smi() -> str | None:
+    """xpu-smi ships with the oneAPI runtime; it is not always on PATH (flatpak hosts, containers)."""
+    candidates = [os.environ.get("XPU_SMI"), shutil.which("xpu-smi")]
+    candidates += [
+        "/usr/bin/xpu-smi",
+        "/usr/local/bin/xpu-smi",
+        "/opt/intel/oneapi/bin/xpu-smi",
+        "/run/host/usr/bin/xpu-smi",
+    ]
+    for c in candidates:
+        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+            return c
+    return None
+
+
 def collect_governor_telemetry(device_ids: list[int]) -> dict[str, Any]:
     telemetry: dict[str, Any] = {"sensors": {}, "governance": {"throttled": False, "enforced": True}}
+    xpu_smi = _find_xpu_smi()
     for dev in device_ids:
+        gpu_state: dict[str, Any] = {"device_id": dev}
+        if xpu_smi is None:
+            gpu_state["error"] = "xpu-smi not found (set XPU_SMI or install the oneAPI runtime)"
+            gpu_state["throttled"] = False
+            telemetry["sensors"][str(dev)] = gpu_state
+            continue
         q = _run(
             [
-                "xpu-smi",
+                xpu_smi,
                 "--query-gpu=temperature.gpu,clocks.current.graphics,power.draw,power.limit,clocks.throttle.reason",
                 f"--id={dev}",
                 "--format=csv",
             ],
             timeout=10,
         )
-        gpu_state: dict[str, Any] = {"device_id": dev}
         if not q.get("ok"):
             gpu_state["error"] = q.get("error") or q.get("stderr") or f"xpu-smi query failed rc={q.get('returncode')}"
-            gpu_state["throttled"] = True
+            gpu_state["throttled"] = False
             telemetry["sensors"][str(dev)] = gpu_state
             continue
 
         lines = [l.strip() for l in (q.get("stdout") or "").splitlines() if l.strip()]
         if len(lines) < 2:
             gpu_state["error"] = f"Invalid xpu-smi output format: {q.get('stdout')}"
-            gpu_state["throttled"] = True
+            gpu_state["throttled"] = False
             telemetry["sensors"][str(dev)] = gpu_state
             continue
 
@@ -120,7 +142,8 @@ def _write_report(path: str, status: str, governor_config: dict[str, Any], telem
     return out_path
 
 
-def run_thermal_governor(output: str = DEFAULT_OUTPUT, device_ids: list[int] | None = None) -> int:
+def run_thermal_governor(output: str = DEFAULT_OUTPUT, device_ids: list[int] | None = None,
+                         telemetry: dict[str, Any] | None = None) -> int:
     governor_config = {
         "target_clock_mhz": 2400,
         "power_limit_watts": POWER_LIMIT_W,
@@ -128,7 +151,8 @@ def run_thermal_governor(output: str = DEFAULT_OUTPUT, device_ids: list[int] | N
         "fan_profile": FAN_PROFILE,
     }
     devices = device_ids or [0, 1]
-    telemetry = collect_governor_telemetry(devices)
+    if telemetry is None:
+        telemetry = collect_governor_telemetry(devices)
     throttled = telemetry.get("governance", {}).get("throttled", False)
     valid_count = telemetry.get("governance", {}).get("valid_sensors_count", 0)
 
@@ -158,14 +182,15 @@ def main() -> int:
     devices = args.device if args.device is not None else [0, 1]
 
     start = time.time()
-    throttled = False
+    telemetry: dict[str, Any] = {}
     while time.time() - start < args.duration:
         telemetry = collect_governor_telemetry(devices)
-        throttled = telemetry.get("governance", {}).get("throttled", False)
-        if throttled:
+        if telemetry.get("governance", {}).get("throttled", False):
             break
         time.sleep(min(args.interval, 1.0))
-    return run_thermal_governor(output=args.output, device_ids=devices)
+    if not telemetry:
+        telemetry = collect_governor_telemetry(devices)
+    return run_thermal_governor(output=args.output, device_ids=devices, telemetry=telemetry)
 
 
 if __name__ == "__main__":

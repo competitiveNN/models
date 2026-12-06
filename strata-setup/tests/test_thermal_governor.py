@@ -51,3 +51,34 @@ def test_thermal_governor_requires_sensors(tmp_path):
     rc = tg.run_thermal_governor(output=str(out), device_ids=[0])
     assert rc != 0
     assert out.exists() and json.loads(out.read_text())["status"] == "SENSOR_UNAVAILABLE"
+
+
+def test_missing_xpu_smi_is_sensors_unavailable_not_throttling(tmp_path, monkeypatch):
+    """A missing/unrunnable xpu-smi is a sensor fault, not a thermal throttle."""
+    out = tmp_path / "gov_missing.json"
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("tg", SCRIPTS / "thermal_governor.py")
+    tg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tg)
+    monkeypatch.setattr(tg, "_find_xpu_smi", lambda: None)
+    rc = tg.run_thermal_governor(output=str(out), device_ids=[0, 1])
+    assert rc != 0
+    data = json.loads(out.read_text())
+    assert data["status"] == "SENSOR_UNAVAILABLE"
+    assert data["telemetry"]["governance"]["throttled"] is False
+    assert "error" in data["telemetry"]["sensors"]["0"]
+
+
+def test_xpu_smi_is_found_outside_path(tmp_path, monkeypatch):
+    """xpu-smi is not always on PATH (flatpak hosts, oneAPI containers)."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("tg", SCRIPTS / "thermal_governor.py")
+    tg = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tg)
+    fake = tmp_path / "xpu-smi"
+    fake.write_text("#!/bin/sh\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("XPU_SMI", str(fake))
+    assert tg._find_xpu_smi() == str(fake)
