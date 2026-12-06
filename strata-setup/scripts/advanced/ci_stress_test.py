@@ -11,8 +11,14 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
+from pathlib import Path
 from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+BYPASS = ROOT / "scripts" / "advanced" / "speculative_kv_bypass.py"
+TELEMETRY = ROOT / "scripts" / "b580_advanced_telemetry.py"
 
 
 def run_stress_test(iterations: int = 3, output: str = "runs/ci_stress_test_report.json") -> int:
@@ -20,24 +26,10 @@ def run_stress_test(iterations: int = 3, output: str = "runs/ci_stress_test_repo
     results = []
     all_passed = True
 
-    for i in range(1, iterations + 1):
-        start = time.time()
-        # Run a lightweight subset of checks for the stress loop (e.g. telemetry and bypass smoke)
-        r_bypass = subprocess.run([sys.executable, "scripts/advanced/speculative_kv_bypass.py"], capture_output=True, text=True)
-        r_telemetry = subprocess.run([sys.executable, "scripts/b580_advanced_telemetry.py", "--health-url", "http://127.0.0.1:9/health", "--timeout", "0.2"], capture_output=True, text=True)
-        
-        passed = r_bypass.returncode == 0 and r_telemetry.returncode == 0
-        if not passed:
-            all_passed = False
-        
-        results.append({
-            "iteration": i,
-            "duration_s": round(time.time() - start, 3),
-            "bypass_ok": r_bypass.returncode == 0,
-            "telemetry_ok": r_telemetry.returncode == 0,
-            "passed": passed
-        })
-        print(f"[Stress] Iteration {i}/{iterations}: {'PASS' if passed else 'FAIL'}")
+    # Child reports go to a scratch dir: a stress run must never rewrite the
+    # tracked reports under runs/.
+    with tempfile.TemporaryDirectory(prefix="strata-stress-") as scratch:
+        results, all_passed = _run_iterations(iterations, scratch)
 
     report = {
         "timestamp": time.time(),
@@ -56,6 +48,37 @@ def run_stress_test(iterations: int = 3, output: str = "runs/ci_stress_test_repo
     print(f"[Stress] Report written to {out_abs}")
     print(f"========== CI STRESS-TEST {'PASSED' if all_passed else 'FAILED'} ==========")
     return 0 if all_passed else 1
+
+
+def _run_iterations(iterations: int, scratch: str) -> tuple[list[dict[str, Any]], bool]:
+    results: list[dict[str, Any]] = []
+    all_passed = True
+
+    for i in range(1, iterations + 1):
+        start = time.time()
+        # Run a lightweight subset of checks for the stress loop (e.g. telemetry and bypass smoke)
+        r_bypass = subprocess.run(
+            [sys.executable, str(BYPASS), "--output", os.path.join(scratch, "bypass.json")],
+            capture_output=True, text=True, cwd=str(ROOT))
+        r_telemetry = subprocess.run(
+            [sys.executable, str(TELEMETRY), "--health-url", "http://127.0.0.1:9/health",
+             "--timeout", "0.2", "--output", os.path.join(scratch, "telemetry.json")],
+            capture_output=True, text=True, cwd=str(ROOT))
+
+        passed = r_bypass.returncode == 0 and r_telemetry.returncode == 0
+        if not passed:
+            all_passed = False
+        
+        results.append({
+            "iteration": i,
+            "duration_s": round(time.time() - start, 3),
+            "bypass_ok": r_bypass.returncode == 0,
+            "telemetry_ok": r_telemetry.returncode == 0,
+            "passed": passed
+        })
+        print(f"[Stress] Iteration {i}/{iterations}: {'PASS' if passed else 'FAIL'}")
+
+    return results, all_passed
 
 
 def main() -> int:

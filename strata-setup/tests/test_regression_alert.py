@@ -114,24 +114,44 @@ class TestRegressionAlertFunctions(unittest.TestCase):
 
 
 class TestRegressionAlertCLI(unittest.TestCase):
+    """The CLI must write only where it is told: the tracked runs/ files stay put."""
+
     def test_cli_runs_success(self):
-        result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "regression_alert.py"),
-             "--no-history", "--json-out", str(ROOT / "runs" / "regression-alert.json")],
-            capture_output=True, text=True, cwd=str(ROOT))
-        self.assertEqual(result.returncode, 0,
-                         f"CLI failed:\n{result.stdout}\n{result.stderr}")
-        # report file written
-        self.assertTrue((ROOT / "runs" / "regression-alert.json").exists())
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d) / "regression-alert.json"
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "regression_alert.py"),
+                 "--no-history", "--json-out", str(out),
+                 "--alert-state", str(Path(d) / "alert-state.json")],
+                capture_output=True, text=True, cwd=str(ROOT))
+            self.assertEqual(result.returncode, 0,
+                             f"CLI failed:\n{result.stdout}\n{result.stderr}")
+            self.assertTrue(out.exists())
 
     def test_cli_dry_run_webhook(self):
-        result = subprocess.run(
-            [sys.executable, str(ROOT / "scripts" / "regression_alert.py"),
-             "--no-history", "--dry-run", "--webhook-url", "http://example.com/hook",
-             "--json-out", str(ROOT / "runs" / "regression-alert.json")],
-            capture_output=True, text=True, cwd=str(ROOT))
-        self.assertEqual(result.returncode, 0,
-                         f"CLI dry-run failed:\n{result.stdout}\n{result.stderr}")
+        with tempfile.TemporaryDirectory() as d:
+            result = subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "regression_alert.py"),
+                 "--no-history", "--dry-run", "--webhook-url", "http://example.com/hook",
+                 "--json-out", str(Path(d) / "regression-alert.json"),
+                 "--alert-state", str(Path(d) / "alert-state.json")],
+                capture_output=True, text=True, cwd=str(ROOT))
+            self.assertEqual(result.returncode, 0,
+                             f"CLI dry-run failed:\n{result.stdout}\n{result.stderr}")
+
+    def test_cli_does_not_touch_tracked_reports(self):
+        tracked = [ROOT / "runs" / "regression-alert.json",
+                   ROOT / "runs" / "alert-state.json"]
+        before = {p: (p.read_text() if p.exists() else None) for p in tracked}
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(
+                [sys.executable, str(ROOT / "scripts" / "regression_alert.py"),
+                 "--no-history", "--json-out", str(Path(d) / "a.json"),
+                 "--alert-state", str(Path(d) / "state.json")],
+                capture_output=True, text=True, cwd=str(ROOT))
+        for p in tracked:
+            after = p.read_text() if p.exists() else None
+            self.assertEqual(after, before[p], f"{p.name} was rewritten by the CLI")
 
 
 if __name__ == "__main__":

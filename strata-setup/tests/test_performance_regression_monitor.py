@@ -1,6 +1,7 @@
 """Tests for the Continuous Automated Performance Regression Monitor."""
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -24,7 +25,11 @@ def test_performance_regression_monitor_cli_help():
 
 def test_performance_regression_monitor_writes_report(tmp_path):
     out = tmp_path / "regression_monitor.json"
-    r = run([sys.executable, str(SCRIPTS / "performance_regression_monitor.py"), "--output", str(out)])
+    # History must go to the sandbox: the monitor appends to it on every run.
+    env = dict(os.environ, PERF_HISTORY_FILE=str(tmp_path / "perf_history.jsonl"))
+    r = subprocess.run(
+        [sys.executable, str(SCRIPTS / "performance_regression_monitor.py"), "--output", str(out)],
+        cwd=ROOT, text=True, capture_output=True, check=False, env=env)
     assert r.returncode == 0, r.stdout + r.stderr
     data = json.loads(out.read_text())
     assert "status" in data
