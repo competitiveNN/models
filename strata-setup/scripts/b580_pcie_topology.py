@@ -13,6 +13,13 @@ import json
 import sys
 from pathlib import Path
 
+
+def _read_text(path: Path) -> str | None:
+    try:
+        return path.read_text().strip() if path.exists() else None
+    except OSError:
+        return None
+
 PCI_ADDR_LEN = 12
 
 
@@ -22,7 +29,13 @@ def _pci_hops(device: Path) -> list[str]:
         resolved = device.resolve()
     except OSError:
         return []
-    return [p for p in resolved.parts if len(p) == PCI_ADDR_LEN and p.count(":") == 2]
+    out = []
+    for p in resolved.parts:
+        # PCI addresses look like "0000:03:00.0" (domain:bus:dev.fn) or
+        # "03:00.0" (bus:dev.fn); both have exactly two colons.
+        if p.count(":") == 2 and "." in p:
+            out.append(p)
+    return out
 
 
 def _link(base: Path) -> dict:
@@ -64,8 +77,7 @@ def probe_pcie() -> dict:
                 "chain": chain,
                 # The topmost hop is the root port: its link is the CPU-facing one.
                 "host_link": (chain[0] if chain else None),
-                "numa": (device / "numa_node").read_text().strip()
-                if (device / "numa_node").exists() else None,
+                "numa": _read_text(device / "numa_node"),
             }
             devices.append(info)
         except Exception as e:  # noqa: BLE001

@@ -1,18 +1,34 @@
+"""Run a small verified benchmark against a running Strata endpoint.
 
-import json, urllib.request
+Measures a couple of fixed prompts and writes per-case timings to
+runs/verified-run.json. Network access happens only when invoked as a script.
+"""
+from __future__ import annotations
 
-url = "http://127.0.0.1:1235/v1/chat/completions"
-prompts = [
+import argparse
+import json
+import os
+import sys
+import urllib.request
+from pathlib import Path
+
+DEFAULT_URL = os.environ.get("STRATA_URL", "http://127.0.0.1:1235/v1/chat/completions")
+DEFAULT_OUTPUT = "runs/verified-run.json"
+PROMPTS = [
     ("short", "What is 2+2?", 32),
     ("medium", "Explain gravity in one sentence.", 48),
 ]
 
-results = []
-for name, prompt, mt in prompts:
-    payload = {"model": "swift", "messages": [{"role": "user", "content": prompt}], "max_tokens": mt}
-    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST", headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as res:
-        d = json.loads(res.read().decode())
+
+def run_verified(url: str, output: str, timeout: float) -> int:
+    results = []
+    for name, prompt, mt in PROMPTS:
+        payload = {"model": "swift", "messages": [{"role": "user", "content": prompt}],
+                   "max_tokens": mt}
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(),
+                                     method="POST", headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            d = json.loads(res.read().decode())
         t = d.get("timings", {})
         results.append({
             "case": name,
@@ -24,6 +40,25 @@ for name, prompt, mt in prompts:
             "draft_n": t.get("draft_n"),
         })
 
-with open("runs/verified-run.json", "w") as f:
-    json.dump({"verified_results": results}, f, indent=2)
-print("SUCCESS:", results)
+    out = Path(output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps({"verified_results": results}, indent=2) + "\n", encoding="utf-8")
+    print("SUCCESS:", results)
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--url", default=DEFAULT_URL)
+    ap.add_argument("--output", default=DEFAULT_OUTPUT)
+    ap.add_argument("--timeout", type=float, default=60.0)
+    args = ap.parse_args()
+    try:
+        return run_verified(args.url, args.output, args.timeout)
+    except Exception as e:  # noqa: BLE001
+        print(f"ERROR: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

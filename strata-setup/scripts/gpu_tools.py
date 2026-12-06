@@ -18,10 +18,19 @@ XPU_SMI_CANDIDATES = (
 )
 
 
+def _usable(path: str | None) -> bool:
+    if not path:
+        return False
+    try:
+        return os.path.isfile(path) and os.access(path, os.X_OK)
+    except OSError:
+        return False
+
+
 def find_xpu_smi() -> str | None:
     """Path to xpu-smi, or None when it is not installed."""
     candidates = [os.environ.get("XPU_SMI"), shutil.which("xpu-smi"), *XPU_SMI_CANDIDATES]
     for c in candidates:
-        if c and os.path.isfile(c) and os.access(c, os.X_OK):
+        if _usable(c):
             return c
     return None
