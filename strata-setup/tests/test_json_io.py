@@ -94,6 +94,33 @@ class TestArtifactReaders(unittest.TestCase):
             p.write_text('{"benchmarks": {')
             self.assertIsNone(mod.load_results(p))
 
+    def test_perf_monitor_baseline_tolerates_truncated_file(self):
+        mod = _load(SCRIPTS_DIR / "advanced" / "performance_regression_monitor.py",
+                    "performance_regression_monitor")
+        with tempfile.TemporaryDirectory() as d:
+            baseline = Path(d) / "performance_baseline.json"
+            baseline.write_text('{"decode_tok_s": 40')
+            original = mod.BASELINE_FILE
+            mod.BASELINE_FILE = str(baseline)
+            try:
+                self.assertEqual(mod.load_baseline(), {})
+            finally:
+                mod.BASELINE_FILE = original
+
+    def test_optimizers_report_a_malformed_config(self):
+        for name, fn in (("kernel_fusion_optimizer.py", "optimize_kernel_fusion"),
+                         ("tp2_asymmetric_optimizer.py", "optimize_config")):
+            mod = _load(SCRIPTS_DIR / name, name.replace(".py", ""))
+            with tempfile.TemporaryDirectory() as d:
+                cfg = Path(d) / "config.json"
+                cfg.write_text("{ not json")
+                original = mod.CONFIG_PATH
+                mod.CONFIG_PATH = cfg
+                try:
+                    getattr(mod, fn)()  # must not raise
+                finally:
+                    mod.CONFIG_PATH = original
+
 
 class TestCliErrorPaths(unittest.TestCase):
     def test_sweep_plan_rejects_malformed_knobs(self):

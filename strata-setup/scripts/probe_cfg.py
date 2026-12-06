@@ -15,6 +15,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.abspath(os.path.join(HERE, "..", "strata-src"))
+sys.path.insert(0, HERE)
+from json_io import load_json  # noqa: E402
 
 
 def health(port):
@@ -60,8 +62,12 @@ def main():
         load_s = time.time() - t0
         print(f"READY in {load_s:.1f}s")
 
+        cfg_data = load_json(cfg_path)
+        if not isinstance(cfg_data, dict) or "model_name" not in cfg_data:
+            print(f"config has no model_name: {cfg_path}", file=sys.stderr)
+            return 2
         body = json.dumps({
-            "model": json.load(open(cfg_path))["model_name"],
+            "model": cfg_data["model_name"],
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": max_tokens, "stream": False,
         }).encode()

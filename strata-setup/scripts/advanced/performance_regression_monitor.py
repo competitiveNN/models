@@ -15,16 +15,16 @@ import time
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from json_io import load_json  # noqa: E402
 
 BASELINE_FILE = os.environ.get("PERF_BASELINE_FILE", "runs/performance_baseline.json")
 HISTORY_FILE = os.environ.get("PERF_HISTORY_FILE", "runs/performance_history.jsonl")
 
 
 def load_baseline() -> dict[str, Any]:
-    if os.path.exists(BASELINE_FILE):
-        with open(BASELINE_FILE, "r") as f:
-            return json.load(f)
-    return {}
+    baseline = load_json(BASELINE_FILE, default={})
+    return baseline if isinstance(baseline, dict) else {}
 
 
 def save_baseline(baseline: dict[str, Any]) -> None:

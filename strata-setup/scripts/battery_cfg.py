@@ -13,6 +13,8 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.abspath(os.path.join(HERE, "..", "strata-src"))
+sys.path.insert(0, HERE)
+from json_io import load_json  # noqa: E402
 
 
 def health(port):
@@ -41,7 +43,11 @@ def main():
     max_tokens = int(sys.argv[4]) if len(sys.argv) > 4 else 64
     prompt = "Write one paragraph about the ocean."
     cfg_path = cfg if os.path.isabs(cfg) else os.path.join(SRC, cfg)
-    model = json.load(open(cfg_path))["model_name"]
+    cfg_data = load_json(cfg_path)
+    if not isinstance(cfg_data, dict) or "model_name" not in cfg_data:
+        print(f"config has no model_name: {cfg_path}", file=sys.stderr)
+        return 2
+    model = cfg_data["model_name"]
 
     subprocess.run(["podman", "rm", "-f", "strata-sycl-serve"],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
