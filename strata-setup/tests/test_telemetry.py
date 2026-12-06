@@ -27,6 +27,15 @@ class TestB580Telemetry(unittest.TestCase):
         self.assertIn("sys_drm", data)
         self.assertIn("level_zero", data)
 
+    def test_read_text_handles_missing_and_error(self):
+        self.assertIsNone(TestTele._read_text(Path("/does/not/exist/vendor")))
+
+        class Boom(Path):
+            def read_text(self):
+                raise OSError("boom")
+
+        self.assertIsNone(TestTele._read_text(Boom("/x")))
+
     def test_missing_xpu_smi_is_reported_not_silent(self):
         """A missing tool must be named, not reported as a healthy probe."""
         original = TestTele.find_xpu_smi

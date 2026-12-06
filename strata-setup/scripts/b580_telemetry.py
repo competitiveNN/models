@@ -15,6 +15,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gpu_tools import find_xpu_smi  # noqa: E402
 
 
+def _read_text(path: Path) -> str | None:
+    """Read a sysfs file, or None when it is missing or unreadable."""
+    try:
+        return path.read_text().strip() if path.exists() else None
+    except OSError:
+        return None
+
+
 def run_cmd(args: list[str]) -> tuple[int, str, str]:
     try:
         res = subprocess.run(args, capture_output=True, text=True, timeout=10)
@@ -60,13 +68,16 @@ def probe_telemetry() -> dict[str, any]:
     # Check DRM card paths
     drm_cards = sorted(Path("/sys/class/drm").glob("card[0-9]"))
     for card in drm_cards:
-        vendor_path = card / "device" / "vendor"
-        driver_path = card / "device" / "driver"
         card_info = {"card": card.name}
-        if vendor_path.exists():
-            card_info["vendor"] = vendor_path.read_text().strip()
-        if driver_path.exists():
-            card_info["driver"] = card_path = Path(driver_path).resolve().name
+        vendor = _read_text(card / "device" / "vendor")
+        if vendor is not None:
+            card_info["vendor"] = vendor
+        driver_link = card / "device" / "driver"
+        if driver_link.exists():
+            try:
+                card_info["driver"] = driver_link.resolve().name
+            except OSError:
+                pass
         info["sys_drm"].append(card_info)
 
     # Check level zero libze1
