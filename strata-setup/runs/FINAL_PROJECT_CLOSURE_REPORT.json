@@ -1,7 +1,7 @@
 {
   "project": "Strata 2x Intel Arc B580 Optimization",
-  "closure_timestamp": 1796545109.1495907,
-  "closure_iso": "2026-12-06T08:18:29Z",
+  "closure_timestamp": 1796547237.1244817,
+  "closure_iso": "2026-12-06T08:53:57Z",
   "status": "closure_exported",
   "summary": {
     "performance_achieved": {
@@ -132,8 +132,8 @@
       "hardware_ceiling_note": "2xB580: no Level-Zero P2P, asymmetric PCIe x8/x4, 12GB/GPU, ~35.4% expert residency, TDR constraints; TP=2 not viable in SYCL engine."
     },
     "advanced_bypass_report.json": {
-      "timestamp": 1796545081.3929179,
-      "timestamp_iso": "2026-12-06T08:18:01Z",
+      "timestamp": 1796545115.0582128,
+      "timestamp_iso": "2026-12-06T08:18:35Z",
       "status": "configured",
       "configuration": {
         "speculative_decoding": {
@@ -203,15 +203,15 @@
       }
     },
     "cluster_scalability_report.json": {
-      "timestamp": 1795678868.751761,
-      "timestamp_iso": "2026-11-26T07:41:08Z",
-      "status": "HEALTHY",
+      "timestamp": 1796545109.204347,
+      "timestamp_iso": "2026-12-06T08:18:29Z",
+      "status": "audited",
       "cluster_summary": {
         "total_configured_nodes": 2,
         "healthy_nodes": 2,
         "total_gpus": 4,
         "total_concurrent_slots": 16,
-        "aggregate_forecast_decode_tok_s": 838.4
+        "aggregate_forecast_decode_tok_s": null
       },
       "nodes": [
         {
@@ -230,7 +230,8 @@
           "slots": 8,
           "enabled": true
         }
-      ]
+      ],
+      "note": "aggregate_forecast_decode_tok_s is null unless a measured per-slot throughput is supplied."
     },
     "observability_dashboard_report.json": {
       "timestamp": 1796545109.1206956,
@@ -466,9 +467,9 @@
       "alerts": []
     },
     "regression_benchmark_pipeline_report.json": {
-      "timestamp": 1796544679.2971938,
-      "timestamp_iso": "2026-12-06T08:11:19Z",
-      "status": "PASSED",
+      "timestamp": 1796545109.1787844,
+      "timestamp_iso": "2026-12-06T08:18:29Z",
+      "status": "not_measured",
       "sycl_allocator_tuning": {
         "ze_command_queue_optimize": true,
         "sycl_memory_pool_size_mib": 10240,
@@ -476,10 +477,10 @@
         "allocator_profile": "ultra_low_latency"
       },
       "cross_gpu_cache_metrics": {
-        "gpu_0_invalidation_latency_us": 12.4,
-        "gpu_1_invalidation_latency_us": 18.9,
-        "p2p_fallback_sync_overhead_pct": 1.2,
-        "cross_gpu_sync_status": "optimal"
+        "gpu_0_invalidation_latency_us": null,
+        "gpu_1_invalidation_latency_us": null,
+        "p2p_fallback_sync_overhead_pct": null,
+        "cross_gpu_sync_status": null
       },
       "sla_comparison": {
         "targets": {
@@ -487,13 +488,10 @@
           "min_prefill_64k_tok_s": 2000.0,
           "max_vram_usage_pct": 92.5
         },
-        "measured": {
-          "decode_tok_s": 52.4,
-          "prefill_64k_tok_s": 2180.0,
-          "vram_usage_pct": 89.1
-        },
-        "passed": true
-      }
+        "measured": null,
+        "passed": null
+      },
+      "note": "Measured throughput/VRAM/cache metrics are null unless the performance-verification report supplies them."
     }
   },
   "production_artifacts": {

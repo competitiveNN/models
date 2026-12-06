@@ -1,6 +1,6 @@
 {
-  "timestamp": 1796545109.1206956,
-  "timestamp_iso": "2026-12-06T08:18:29Z",
+  "timestamp": 1796547237.147276,
+  "timestamp_iso": "2026-12-06T08:53:57Z",
   "status": "aggregated",
   "collected_reports": [
     "final_validation_report.json",
@@ -107,8 +107,8 @@
       "hardware_ceiling_note": "2xB580: no Level-Zero P2P, asymmetric PCIe x8/x4, 12GB/GPU, ~35.4% expert residency, TDR constraints; TP=2 not viable in SYCL engine."
     },
     "advanced_bypass_report.json": {
-      "timestamp": 1796545081.3929179,
-      "timestamp_iso": "2026-12-06T08:18:01Z",
+      "timestamp": 1796545115.0582128,
+      "timestamp_iso": "2026-12-06T08:18:35Z",
       "status": "configured",
       "configuration": {
         "speculative_decoding": {
@@ -178,15 +178,15 @@
       }
     },
     "cluster_scalability_report.json": {
-      "timestamp": 1795678868.751761,
-      "timestamp_iso": "2026-11-26T07:41:08Z",
-      "status": "HEALTHY",
+      "timestamp": 1796545109.204347,
+      "timestamp_iso": "2026-12-06T08:18:29Z",
+      "status": "audited",
       "cluster_summary": {
         "total_configured_nodes": 2,
         "healthy_nodes": 2,
         "total_gpus": 4,
         "total_concurrent_slots": 16,
-        "aggregate_forecast_decode_tok_s": 838.4
+        "aggregate_forecast_decode_tok_s": null
       },
       "nodes": [
         {
@@ -205,7 +205,8 @@
           "slots": 8,
           "enabled": true
         }
-      ]
+      ],
+      "note": "aggregate_forecast_decode_tok_s is null unless a measured per-slot throughput is supplied."
     }
   }
 }

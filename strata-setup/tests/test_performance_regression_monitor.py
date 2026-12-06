@@ -36,6 +36,7 @@ def test_performance_regression_monitor_update_baseline(tmp_path):
     # Test updating baseline (seed a measured verification report first).
     out = tmp_path / "regression_monitor2.json"
     baseline_file = tmp_path / "performance_baseline.json"
+    history_file = tmp_path / "perf_history.jsonl"
     perf_report = ROOT / "runs" / "b580_performance_verification_report.json"
     original_perf = perf_report.read_text() if perf_report.exists() else None
     perf_report.write_text(json.dumps({
@@ -44,20 +45,20 @@ def test_performance_regression_monitor_update_baseline(tmp_path):
                              "pcie_bandwidth_utilization_pct": 92.0},
     }))
     import os
-    old_baseline = os.environ.get("PERF_BASELINE_FILE")
-    os.environ["PERF_BASELINE_FILE"] = str(baseline_file)
+    env = dict(os.environ, PERF_BASELINE_FILE=str(baseline_file),
+               PERF_HISTORY_FILE=str(history_file))
     try:
-        r = subprocess.run([sys.executable, str(SCRIPTS / "performance_regression_monitor.py"), "--update-baseline", "--output", str(out)], cwd=ROOT, text=True, capture_output=True, check=False, env=os.environ)
+        r = subprocess.run([sys.executable, str(SCRIPTS / "performance_regression_monitor.py"), "--update-baseline", "--output", str(out)], cwd=ROOT, text=True, capture_output=True, check=False, env=env)
         assert r.returncode == 0, r.stdout + r.stderr
         assert baseline_file.exists()
+        # History must stay in the sandbox, never in the tracked runs dir.
+        assert history_file.exists()
+        assert not (ROOT / "runs" / "performance_history.jsonl").read_text().endswith(
+            json.dumps({"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4,
+                        "pcie_bandwidth_utilization_pct": 92.0}) + "\n")
     finally:
         if original_perf is None:
             try: perf_report.unlink()
             except OSError: pass
         else:
             perf_report.write_text(original_perf)
-        if old_baseline:
-            os.environ["PERF_BASELINE_FILE"] = old_baseline
-        else:
-            if "PERF_BASELINE_FILE" in os.environ:
-                del os.environ["PERF_BASELINE_FILE"]
