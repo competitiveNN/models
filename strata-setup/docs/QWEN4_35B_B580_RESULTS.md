@@ -136,6 +136,7 @@ be ~1.4× faster.
 TP=2 and split packed runs match the plain greedy tokens exactly (`83 2789 13453 ...`).
 Hardware-verified (B580, Compact, `--ids 1,2,3 --gen 8`): unpacked and
 `STRATA_Q4_PACK_FORCE=1` both emit `4 5 31 0 198 1 198 1` on TP=2 and on layer split.
+Re-check on the rig with `scripts/verify_packed_s8.py` (skips when the model is absent).
 Packed S8 remains opt-in (`STRATA_Q4_PACK_FORCE=1`): it duplicates 1.52 GiB/card on TP
 (0.52/1.00 GiB on split) and is not consistently faster (TP decode 36.2 vs 37.1 tok/s;
 split 54.8 vs 50.1 at ctx64, 52.4 vs 53.8 at ctx256).
