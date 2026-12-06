@@ -60,6 +60,20 @@ class TestProdScripts(unittest.TestCase):
             self.assertIn(key, rep)
         self.assertIsInstance(rep["gpus"], list)
 
+    def test_gpu_matrix_rejects_unknown_option(self):
+        """The matrix harness must fail fast on a bad flag, not silently run."""
+        env = dict(os.environ, REPO_ROOT="/tmp/repo", STRATA_SRC="/tmp/src")
+        r = subprocess.run(["bash", str(PROD / "gpu-matrix.sh"), "--bogus"],
+                           capture_output=True, text=True, env=env)
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("unknown option", r.stderr)
+
+    def test_sweep_help(self):
+        r = subprocess.run(["python3", str(PROD / "sweep.py"), "--help"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("--variants", r.stdout)
+
     def test_env_sets_required_runtime_vars(self):
         r = subprocess.run(
             ["bash", "-c", f"source {PROD / 'env.sh'}; echo $ONEAPI_DEVICE_SELECTOR; echo $IGC_EnableGEPSimplification"],
