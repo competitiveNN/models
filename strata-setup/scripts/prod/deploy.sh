@@ -42,9 +42,12 @@ PREFILL="${PREFILL:-1}"
 MAX_CONTEXT="${MAX_CONTEXT:-65536}"
 POOL_WORKERS="${POOL_WORKERS:-4}"
 VRAM_RESERVE="${VRAM_RESERVE:-512}"
+TP="${TP:-}"
 SPLIT_GROUPS="${SPLIT_GROUPS:-2}"
 SPLIT_MISS_MS="${SPLIT_MISS_MS:-108}"
 
+TP_ARG=""
+[ "$TP" = "2" ] && TP_ARG=$',\n    "--tp", "2"'
 generate_config() {
   local gpu0="${GPUS%%,*}"
   local gpu1="${GPUS##*,}"
@@ -70,7 +73,7 @@ generate_config() {
     "--pool-affinity", "p-cores",
     "--host-core", "first",
     "--vram-reserve-mib", "$VRAM_RESERVE",
-    "--expert-cache-per-layer"
+    "--expert-cache-per-layer"${TP_ARG}
   ],
   "cwd": "$STRATA_SRC",
   "tokenizer": "$REPO_ROOT/Strata-data/packs/swift-iq3_xxs/tokenizer",

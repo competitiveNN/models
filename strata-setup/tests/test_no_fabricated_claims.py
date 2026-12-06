@@ -22,6 +22,8 @@ STALE_TP2_CLAIMS = (
     "TP=2 not portable",
     "remains unported in the SYCL engine",
     "Missing SYCL Tensor Parallelism",
+    "TP=2 is not a selectable mode",
+    "has no tensor-parallel primitives",
 )
 
 
