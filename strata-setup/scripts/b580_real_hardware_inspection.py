@@ -1,53 +1,65 @@
 #!/usr/bin/env python3
 """
 Real B580 Hardware Diagnostics & Asymmetric PCIe Monitor.
-Inspects actual sysfs link widths, speeds, DRI render nodes, and memory allocations for 2x Intel Arc B580.
+Inspects the actual sysfs link widths, speeds, DRI render nodes, and memory
+allocations of the installed Intel Arc GPUs. The cards are discovered from
+/dev/dri, so the report follows the hardware instead of a fixed BDF list.
 """
-import os
 import json
-import glob
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from report_io import write_report  # noqa: E402
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from b580_pcie_topology import probe_pcie  # noqa: E402
+
+
+def _read(path: Path) -> str | None:
+    try:
+        return path.read_text().strip() if path.exists() else None
+    except OSError:
+        return None
+
 
 def inspect_hardware():
-    gpus = []
-    pci_paths = [
-        "/sys/bus/pci/devices/0000:04:00.0",
-        "/sys/bus/pci/devices/0000:86:00.0"
-    ]
-    
-    for i, path in enumerate(pci_paths):
-        info = {"gpu_id": i, "pci_address": path}
-        if os.path.exists(path):
-            try:
-                with open(os.path.join(path, "current_link_width"), "r") as f:
-                    info["current_link_width"] = f.read().strip()
-                with open(os.path.join(path, "current_link_speed"), "r") as f:
-                    info["current_link_speed"] = f.read().strip()
-                with open(os.path.join(path, "max_link_width"), "r") as f:
-                    info["max_link_width"] = f.read().strip()
-                with open(os.path.join(path, "max_link_speed"), "r") as f:
-                    info["max_link_speed"] = f.read().strip()
-            except Exception as e:
-                info["error"] = str(e)
-        gpus.append(info)
+    dri = Path("/dev/dri")
+    render_nodes = sorted(str(p) for p in dri.glob("renderD*")) if dri.exists() else []
+    card_nodes = sorted(str(p) for p in dri.glob("card*")) if dri.exists() else []
 
-    dri_nodes = glob.glob("/dev/dri/renderD*")
-    card_nodes = glob.glob("/dev/dri/card*")
-    
+    cards = []
+    for card in sorted(Path("/sys/class/drm").glob("renderD*")):
+        device = card / "device"
+        bdf = device.resolve().name if device.exists() else None
+        cards.append({
+            "render_node": f"/dev/dri/{card.name}",
+            "pci_address": bdf,
+            "vendor": _read(device / "vendor"),
+            "device": _read(device / "device"),
+            "numa_node": _read(device / "numa_node"),
+            "current_link_width": _read(device / "current_link_width"),
+            "current_link_speed": _read(device / "current_link_speed"),
+            "max_link_width": _read(device / "max_link_width"),
+            "max_link_speed": _read(device / "max_link_speed"),
+        })
+
     report = {
         "status": "hardware_inspected",
-        "detected_gpus": gpus,
-        "dri_render_nodes": sorted(dri_nodes),
-        "dri_card_nodes": sorted(card_nodes),
-        "topology": "asymmetric_x8_x4"
+        "detected_gpus": cards,
+        "dri_render_nodes": render_nodes,
+        "dri_card_nodes": card_nodes,
+        "pcie_topology": probe_pcie(),
     }
 
-    os.makedirs("runs", exist_ok=True)
-    out_path = "runs/b580_real_hardware_inspection.json"
-    with open(out_path, "w") as f:
-        json.dump(report, f, indent=2)
+    out_path = ROOT / "runs" / "b580_real_hardware_inspection.json"
+    write_report(out_path, report)
 
     print(f"Real hardware inspection report saved to {out_path}")
     print(json.dumps(report, indent=2))
+    return 0
+
 
 if __name__ == "__main__":
-    inspect_hardware()
+    sys.exit(inspect_hardware())

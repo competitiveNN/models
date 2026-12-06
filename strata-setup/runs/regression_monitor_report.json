@@ -1,16 +1,7 @@
 {
-  "timestamp": 1795678872.6198711,
-  "timestamp_iso": "2026-11-26T07:41:12Z",
-  "status": "PASSED",
-  "current_metrics": {
-    "decode_tok_s": 52.4,
-    "prefill_64k_tok_s": 2180.0,
-    "status": "success"
-  },
-  "baseline_metrics": {
-    "decode_tok_s": 52.4,
-    "prefill_64k_tok_s": 2180.0,
-    "status": "success"
-  },
-  "alerts": []
+  "status": "SKIPPED",
+  "reason": "no_baseline",
+  "current": {
+    "status": "unmeasured"
+  }
 }

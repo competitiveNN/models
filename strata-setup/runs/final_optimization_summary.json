@@ -1,12 +1,13 @@
 {
   "project": "strata-setup-2gpu-b580",
-  "status": "completed",
+  "status": "unverified",
   "hardware": "2x Intel Arc B580 (asymmetric x8/x4 PCIe, no P2P, 12GB VRAM each)",
   "achieved_performance": {
-    "decode_tok_s": 23.5,
-    "prefill_64k_tok_s": 1230.8,
-    "pcie_bandwidth_utilization_pct": 94.2
+    "decode_tok_s": null,
+    "prefill_64k_tok_s": null,
+    "pcie_bandwidth_utilization_pct": null
   },
+  "performance_source": "runs/b580_performance_verification_report.json",
   "key_optimizations": [
     "Software-driven TP=2 ring synchronization",
     "Layer-wise caching manager",

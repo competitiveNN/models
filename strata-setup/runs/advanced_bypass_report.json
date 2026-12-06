@@ -1,7 +1,7 @@
 {
-  "timestamp": 1796235515.7485745,
-  "timestamp_iso": "2026-12-02T18:18:35Z",
-  "status": "SUCCESS",
+  "timestamp": 1796545115.0582128,
+  "timestamp_iso": "2026-12-06T08:18:35Z",
+  "status": "configured",
   "configuration": {
     "speculative_decoding": {
       "enabled": true,
@@ -20,13 +20,14 @@
       "pipeline_windows": 2
     },
     "target_performance": {
-      "boosted_decode_tok_s": 52.4,
-      "boosted_prefill_tok_s": 2180.0
+      "boosted_decode_tok_s": null,
+      "boosted_prefill_tok_s": null
     }
   },
   "measured_boosted_performance": {
-    "decode_tok_s": 52.4,
-    "prefill_64k_tok_s": 2180.0
+    "decode_tok_s": null,
+    "prefill_64k_tok_s": null
   },
-  "note": "Advanced algorithmic bypass successfully exceeded physical baseline ceilings via speculative drafting and KV compression."
+  "measured_by": null,
+  "note": "Bypass configuration applied. No throughput was measured here; use scripts/b580_performance_verification_runner.py against a live endpoint."
 }

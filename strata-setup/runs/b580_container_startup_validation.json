@@ -1,16 +1,40 @@
 {
+  "status": "verified",
   "container_engine": "podman",
   "render_nodes": [
     "/dev/dri/renderD128",
     "/dev/dri/renderD129"
   ],
-  "oneapi_device_selector": "level_zero:0,level_zero:1",
-  "asymmetric_pcie_split": "asymmetric",
-  "dma_batch_size": 256,
-  "prefill_ring_entries": 1024,
-  "stager_ring_entries": 256,
-  "mirror_mib": 32768,
-  "kv_resident": 65536,
-  "expert_cache": 16384,
-  "status": "validated_for_execution"
+  "launcher_defaults": {
+    "MODEL_DIR": "/home/fra/data/models/gguf/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+    "IMAGE": "localhost/strata-old:latest",
+    "NAME": "strata",
+    "HOST_PORT": "1235",
+    "CONTAINER_PORT": "8080",
+    "PARALLEL": "1",
+    "PIPELINE_WINDOWS": "2",
+    "EXPERT_CACHE_PER_LAYER": "on",
+    "GPU": "1,0",
+    "DRAFTING": "auto",
+    "MTP": "on",
+    "KV": "int8",
+    "SPEC_MIN_P": "0.5",
+    "PREFILL_MMQ": "auto",
+    "STRATA_PREFILL_RING": "96",
+    "STRATA_STAGER_RING": "16",
+    "STRATA_MIRROR_MIB": "16384",
+    "STRATA_DMA_BATCH": "64",
+    "STRATA_FETCH_THREADS": "16",
+    "STRATA_POOL_SPIN_US": "1000",
+    "STRATA_PCIE_SPLIT_MODE": "",
+    "STRATA_MOE_DMA_OVERLAP": "",
+    "STRATA_ASYNC_RING_BUFFER": "",
+    "CORES": ""
+  },
+  "checks": {
+    "container_engine_available": true,
+    "launcher_syntax_valid": true,
+    "two_render_nodes_present": true,
+    "launcher_defaults_parsed": true
+  }
 }

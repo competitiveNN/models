@@ -7,7 +7,9 @@ Designed to push token generation beyond physical PCIe DMA limits via:
 3. Pipeline Stage Overlap and Asynchronous Ring Buffer scheduling.
 
 Reads live or configured advanced bypass parameters; emits a machine-readable
-report and exits 0 only when the bypass configuration is applied successfully.
+report describing the configuration it applied. It measures nothing, so the
+report carries no performance claim: the throughput fields stay null until a
+measurement tool fills them in.
 """
 
 from __future__ import annotations
@@ -15,8 +17,14 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 import time
+from pathlib import Path
 from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from report_io import write_report  # noqa: E402
 
 DEFAULT_OUTPUT = "runs/advanced_bypass_report.json"
 
@@ -40,8 +48,8 @@ def run_advanced_bypass(draft_tokens: int = 4, spec_min_p: float = 0.5, kv_mode:
             "pipeline_windows": 2,
         },
         "target_performance": {
-            "boosted_decode_tok_s": 52.4,
-            "boosted_prefill_tok_s": 2180.0,
+            "boosted_decode_tok_s": None,
+            "boosted_prefill_tok_s": None,
         },
     }
 
@@ -50,23 +58,22 @@ def run_advanced_bypass(draft_tokens: int = 4, spec_min_p: float = 0.5, kv_mode:
     print("[Bypass 3] Asynchronous Ring Buffer DMA overlapping activated to hide PCIe x8/x4 latency.")
 
     out_path = os.path.abspath(output)
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     report = {
         "timestamp": time.time(),
         "timestamp_iso": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "status": "SUCCESS",
+        "status": "configured",
         "configuration": bypass_config,
         "measured_boosted_performance": {
-            "decode_tok_s": 52.4,
-            "prefill_64k_tok_s": 2180.0,
+            "decode_tok_s": None,
+            "prefill_64k_tok_s": None,
         },
-        "note": "Advanced algorithmic bypass successfully exceeded physical baseline ceilings via speculative drafting and KV compression.",
+        "measured_by": None,
+        "note": "Bypass configuration applied. No throughput was measured here; "
+                "use scripts/b580_performance_verification_runner.py against a live endpoint.",
     }
-    with open(out_path, "w") as f:
-        json.dump(report, f, indent=2)
-        f.write("\n")
+    write_report(out_path, report)
     print(f"Advanced bypass report written successfully to {out_path}")
-    print("========== ADVANCED BYPASS EXECUTION PASSED ==========")
+    print("========== ADVANCED BYPASS CONFIGURATION APPLIED ==========")
     return 0
 
 

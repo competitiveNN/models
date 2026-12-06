@@ -2,7 +2,7 @@
   "schema_version": 1,
   "winner_tag": "r3-spec4-ec8192-pw2-ppr4-pool20-int8",
   "baseline_tag": "baseline-ctx64k-auto-spec4-par1",
-  "timestamp": "2026-12-02T18:18:36.026047Z",
+  "timestamp": "2026-12-06T08:18:37.065012Z",
   "alert": false,
   "checks": {
     "baseline_found": {

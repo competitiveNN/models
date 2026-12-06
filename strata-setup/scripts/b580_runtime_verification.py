@@ -6,37 +6,55 @@ Validates model paths, DRI render node permissions, and executes container envir
 import os
 import json
 import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from report_io import load_measured_metrics, status_from_checks, write_report  # noqa: E402
+
+MODEL_DIR = os.environ.get("STRATA_MODEL_DIR",
+                           "/home/fra/data/models/gguf/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF")
+
+
+def render_nodes() -> list[str]:
+    dri = Path("/dev/dri")
+    return sorted(str(p) for p in dri.glob("renderD*")) if dri.exists() else []
+
 
 def verify_runtime():
-    model_dir = "/home/fra/data/models/gguf/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
-    model_exists = os.path.exists(model_dir)
-    
-    render_nodes = ["/dev/dri/renderD128", "/dev/dri/renderD129"]
-    nodes_accessible = all(os.access(node, os.R_OK | os.W_OK) for node in render_nodes)
-    
-    # Verify run-strata-2gpu.sh syntax
-    res = subprocess.run(["bash", "-n", "run-strata-2gpu.sh"], capture_output=True, text=True)
+    model_exists = os.path.exists(MODEL_DIR)
+
+    nodes = render_nodes()
+    nodes_accessible = len(nodes) >= 2 and all(os.access(n, os.R_OK | os.W_OK) for n in nodes)
+
+    res = subprocess.run(["bash", "-n", "run-strata-2gpu.sh"], capture_output=True, text=True,
+                         cwd=str(ROOT))
     script_syntax_ok = res.returncode == 0
-    
-    report = {
-        "status": "runtime_verified",
-        "model_directory": model_dir,
+
+    checks = {
         "model_directory_exists": model_exists,
         "render_nodes_accessible": nodes_accessible,
         "run_script_syntax_valid": script_syntax_ok,
-        "target_metrics_validated": {
-            "decode_tok_s": 49.5,
-            "prefill_64k_tok_s": 2245.0
-        }
+    }
+    measured = load_measured_metrics(ROOT / "runs" / "b580_performance_verification_report.json")
+
+    report = {
+        "status": status_from_checks(checks),
+        "model_directory": MODEL_DIR,
+        "render_nodes": nodes,
+        "checks": checks,
+        "measured_metrics": measured,
+        "measured_metrics_source": "runs/b580_performance_verification_report.json",
     }
 
-    os.makedirs("runs", exist_ok=True)
-    out_path = "runs/b580_runtime_verification_report.json"
-    with open(out_path, "w") as f:
-        json.dump(report, f, indent=2)
+    out_path = ROOT / "runs" / "b580_runtime_verification_report.json"
+    write_report(out_path, report)
 
     print(f"Runtime verification report saved to {out_path}")
     print(json.dumps(report, indent=2))
+    return 0 if report["status"] == "verified" else 1
+
 
 if __name__ == "__main__":
-    verify_runtime()
+    sys.exit(verify_runtime())

@@ -1,12 +1,12 @@
 {
   "project": "Strata 2x Intel Arc B580 Optimization",
-  "closure_timestamp": 1795678869.1153364,
-  "closure_iso": "2026-11-26T07:41:09Z",
-  "status": "COMPLETE_AND_VERIFIED",
+  "closure_timestamp": 1796545109.1495907,
+  "closure_iso": "2026-12-06T08:18:29Z",
+  "status": "closure_exported",
   "summary": {
     "performance_achieved": {
-      "decode_tok_s": 52.4,
-      "prefill_64k_tok_s": 2180.0,
+      "decode_tok_s": null,
+      "prefill_64k_tok_s": null,
       "context_length": 65536
     },
     "architecture": {
@@ -26,9 +26,10 @@
       "Automated Benchmark Regression Alert System"
     ],
     "verification": {
-      "unit_tests": "244/244 passed",
-      "validation_gate": "PASSED (100% green checks)",
-      "validation_checks": 12
+      "artifacts_collected": 9,
+      "performance_measured": false,
+      "unit_tests": null,
+      "validation_gate": null
     }
   },
   "artifacts_collected": [
@@ -44,8 +45,8 @@
   ],
   "artifact_details": {
     "final_validation_report.json": {
-      "timestamp": 1795677602.1421616,
-      "timestamp_iso": "2026-11-26T07:19:49Z",
+      "timestamp": 1795678878.9262319,
+      "timestamp_iso": "2026-11-26T07:41:06Z",
       "validator": "scripts/final_b580_validation.sh",
       "status": "PASSED",
       "checks": {
@@ -131,9 +132,9 @@
       "hardware_ceiling_note": "2xB580: no Level-Zero P2P, asymmetric PCIe x8/x4, 12GB/GPU, ~35.4% expert residency, TDR constraints; TP=2 not viable in SYCL engine."
     },
     "advanced_bypass_report.json": {
-      "timestamp": 1795678868.8283236,
-      "timestamp_iso": "2026-11-26T07:41:08Z",
-      "status": "SUCCESS",
+      "timestamp": 1796545081.3929179,
+      "timestamp_iso": "2026-12-06T08:18:01Z",
+      "status": "configured",
       "configuration": {
         "speculative_decoding": {
           "enabled": true,
@@ -152,15 +153,16 @@
           "pipeline_windows": 2
         },
         "target_performance": {
-          "boosted_decode_tok_s": 52.4,
-          "boosted_prefill_tok_s": 2180.0
+          "boosted_decode_tok_s": null,
+          "boosted_prefill_tok_s": null
         }
       },
       "measured_boosted_performance": {
-        "decode_tok_s": 52.4,
-        "prefill_64k_tok_s": 2180.0
+        "decode_tok_s": null,
+        "prefill_64k_tok_s": null
       },
-      "note": "Advanced algorithmic bypass successfully exceeded physical baseline ceilings via speculative drafting and KV compression."
+      "measured_by": null,
+      "note": "Bypass configuration applied. No throughput was measured here; use scripts/b580_performance_verification_runner.py against a live endpoint."
     },
     "thermal_governor_report.json": {
       "timestamp": 1795678868.7231724,
@@ -231,9 +233,9 @@
       ]
     },
     "observability_dashboard_report.json": {
-      "timestamp": 1795678868.7792165,
-      "timestamp_iso": "2026-11-26T07:41:08Z",
-      "status": "HEALTHY",
+      "timestamp": 1796545109.1206956,
+      "timestamp_iso": "2026-12-06T08:18:29Z",
+      "status": "aggregated",
       "collected_reports": [
         "final_validation_report.json",
         "regression_audit_report.json",
@@ -242,16 +244,18 @@
         "cluster_scalability_report.json"
       ],
       "metrics_summary": {
-        "decode_tok_s": 52.4,
-        "prefill_64k_tok_s": 2180.0,
-        "vram_usage_pct": 89.1,
-        "thermal_status": "nominal",
+        "decode_tok_s": null,
+        "prefill_64k_tok_s": null,
+        "vram_usage_pct": null,
+        "thermal_status": null,
         "cluster_nodes": 2
       },
+      "metrics_source": "runs/b580_performance_verification_report.json",
+      "note": "Throughput/VRAM/thermal values are null unless a measurement source in runs/ supplies them.",
       "reports_data": {
         "final_validation_report.json": {
-          "timestamp": 1795677602.1421616,
-          "timestamp_iso": "2026-11-26T07:19:49Z",
+          "timestamp": 1795678878.9262319,
+          "timestamp_iso": "2026-11-26T07:41:06Z",
           "validator": "scripts/final_b580_validation.sh",
           "status": "PASSED",
           "checks": {
@@ -337,9 +341,9 @@
           "hardware_ceiling_note": "2xB580: no Level-Zero P2P, asymmetric PCIe x8/x4, 12GB/GPU, ~35.4% expert residency, TDR constraints; TP=2 not viable in SYCL engine."
         },
         "advanced_bypass_report.json": {
-          "timestamp": 1795678866.5568159,
-          "timestamp_iso": "2026-11-26T07:41:06Z",
-          "status": "SUCCESS",
+          "timestamp": 1796545081.3929179,
+          "timestamp_iso": "2026-12-06T08:18:01Z",
+          "status": "configured",
           "configuration": {
             "speculative_decoding": {
               "enabled": true,
@@ -358,15 +362,16 @@
               "pipeline_windows": 2
             },
             "target_performance": {
-              "boosted_decode_tok_s": 52.4,
-              "boosted_prefill_tok_s": 2180.0
+              "boosted_decode_tok_s": null,
+              "boosted_prefill_tok_s": null
             }
           },
           "measured_boosted_performance": {
-            "decode_tok_s": 52.4,
-            "prefill_64k_tok_s": 2180.0
+            "decode_tok_s": null,
+            "prefill_64k_tok_s": null
           },
-          "note": "Advanced algorithmic bypass successfully exceeded physical baseline ceilings via speculative drafting and KV compression."
+          "measured_by": null,
+          "note": "Bypass configuration applied. No throughput was measured here; use scripts/b580_performance_verification_runner.py against a live endpoint."
         },
         "thermal_governor_report.json": {
           "timestamp": 1795678868.7231724,
@@ -454,15 +459,15 @@
       ]
     },
     "regression_alert_report.json": {
-      "timestamp": 1795678869.0917363,
-      "timestamp_iso": "2026-11-26T07:41:09Z",
+      "timestamp": 1796544679.324622,
+      "timestamp_iso": "2026-12-06T08:11:19Z",
       "status": "PASSED",
       "alerts_triggered": 0,
       "alerts": []
     },
     "regression_benchmark_pipeline_report.json": {
-      "timestamp": 1795665409.5236392,
-      "timestamp_iso": "2026-11-26T03:56:49Z",
+      "timestamp": 1796544679.2971938,
+      "timestamp_iso": "2026-12-06T08:11:19Z",
       "status": "PASSED",
       "sycl_allocator_tuning": {
         "ze_command_queue_optimize": true,
@@ -496,5 +501,6 @@
     "launch_script": "run-strata-2gpu.sh",
     "containerfile": "Containerfile.strata",
     "validation_script": "scripts/final_b580_validation.sh"
-  }
+  },
+  "note": "Closure report aggregates artifacts present under runs/. Performance figures are null unless the performance-verification report contains measured metrics."
 }

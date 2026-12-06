@@ -1,10 +1,29 @@
 {
   "module": "b580_performance_verification_runner",
-  "status": "verified",
-  "measured_metrics": {
-    "decode_tok_s": 48.2,
-    "prefill_64k_tok_s": 2150.4,
-    "pcie_bandwidth_utilization_pct": 99.1
+  "timestamp": 1796544324.1483536,
+  "timestamp_iso": "2026-12-06T08:05:24Z",
+  "git_sha": "a4eb8774febf96439dfc6483e70e343d5e995656",
+  "url": "http://127.0.0.1:1235/v1/chat/completions",
+  "targets": {
+    "decode_tok_s": 50.0,
+    "prefill_64k_tok_s": 2000.0
   },
-  "target_compliance": "passed"
+  "measured_metrics": null,
+  "measured_at": null,
+  "gates": {},
+  "status": "unverified",
+  "reason": "<urlopen error [Errno 111] Connection refused>; <urlopen error [Errno 111] Connection refused>",
+  "measurements": {
+    "decode": {
+      "success": false,
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "error_type": "URLError"
+    },
+    "prefill": {
+      "success": false,
+      "error": "<urlopen error [Errno 111] Connection refused>",
+      "error_type": "URLError",
+      "prompt_chars": 262144
+    }
+  }
 }

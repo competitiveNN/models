@@ -1,10 +1,13 @@
 {
-  "status": "harness_passed",
+  "status": "verified",
   "verified_artifacts": {
-    "runs/b580_real_hardware_inspection.json": "verified_present",
-    "runs/b580_real_tensor_parallel_plan.json": "verified_present",
-    "runs/b580_runtime_verification_report.json": "verified_present",
-    "runs/b580_production_closure_manifest.json": "verified_present"
+    "runs/b580_real_hardware_inspection.json": "present",
+    "runs/b580_runtime_verification_report.json": "present",
+    "runs/b580_performance_verification_report.json": "present"
   },
-  "asymmetric_topology_validated": true
+  "checks": {
+    "runs/b580_real_hardware_inspection.json": true,
+    "runs/b580_runtime_verification_report.json": true,
+    "runs/b580_performance_verification_report.json": true
+  }
 }

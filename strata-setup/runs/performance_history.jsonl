@@ -18,3 +18,16 @@
 {"timestamp": 1795678904.4519858, "timestamp_iso": "2026-11-26T07:41:44Z", "status": "PASSED", "current_metrics": {"decode_tok_s": 52.4, "prefill_64k_tok_s": 2180.0, "status": "success"}, "baseline_metrics": {"decode_tok_s": 52.4, "prefill_64k_tok_s": 2180.0, "status": "success"}, "alerts": []}
 {"timestamp": 1796235515.6911333, "timestamp_iso": "2026-12-02T18:18:35Z", "status": "PASSED", "current_metrics": {"decode_tok_s": 52.4, "prefill_64k_tok_s": 2180.0, "status": "success"}, "baseline_metrics": {"decode_tok_s": 52.4, "prefill_64k_tok_s": 2180.0, "status": "success"}, "alerts": []}
 {"timestamp": 1796235515.7521942, "timestamp_iso": "2026-12-02T18:18:35Z", "status": "PASSED", "current_metrics": {"decode_tok_s": 52.4, "prefill_64k_tok_s": 2180.0, "status": "success"}, "baseline_metrics": {"decode_tok_s": 52.4, "prefill_64k_tok_s": 2180.0, "status": "success"}, "alerts": []}
+{"timestamp": 1796544639.9918976, "timestamp_iso": "2026-12-06T08:10:39Z", "status": "PASSED", "current_metrics": {"status": "unmeasured"}, "baseline_metrics": {"decode_tok_s": 52.4, "prefill_64k_tok_s": 2180.0, "status": "success"}, "alerts": []}
+{"status": "SKIPPED", "reason": "no_baseline", "current": {"status": "unmeasured"}}
+{"timestamp": 1796544663.2768934, "timestamp_iso": "2026-12-06T08:11:03Z", "status": "PASSED", "current_metrics": {"status": "unmeasured"}, "baseline_metrics": {"decode_tok_s": 52.4, "prefill_64k_tok_s": 2180.0, "status": "success"}, "alerts": []}
+{"status": "SKIPPED", "reason": "no_baseline", "current": {"status": "unmeasured"}}
+{"status": "SKIPPED", "reason": "no_baseline", "current": {"status": "unmeasured"}}
+{"timestamp": 1796544737.7357254, "timestamp_iso": "2026-12-06T08:12:17Z", "status": "PASSED", "current_metrics": {"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4, "status": "measured"}, "baseline_metrics": {"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4, "status": "measured"}, "alerts": []}
+{"status": "SKIPPED", "reason": "no_baseline", "current": {"status": "unmeasured"}}
+{"timestamp": 1796544815.946311, "timestamp_iso": "2026-12-06T08:13:35Z", "status": "PASSED", "current_metrics": {"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4, "status": "measured"}, "baseline_metrics": {"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4, "status": "measured"}, "alerts": []}
+{"status": "SKIPPED", "reason": "no_baseline", "current": {"status": "unmeasured"}}
+{"timestamp": 1796545082.738005, "timestamp_iso": "2026-12-06T08:18:02Z", "status": "PASSED", "current_metrics": {"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4, "status": "measured"}, "baseline_metrics": {"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4, "status": "measured"}, "alerts": []}
+{"status": "SKIPPED", "reason": "no_baseline", "current": {"status": "unmeasured"}}
+{"status": "SKIPPED", "reason": "no_baseline", "current": {"status": "unmeasured"}}
+{"timestamp": 1796545116.3723109, "timestamp_iso": "2026-12-06T08:18:36Z", "status": "PASSED", "current_metrics": {"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4, "status": "measured"}, "baseline_metrics": {"decode_tok_s": 31.5, "prefill_64k_tok_s": 1185.4, "status": "measured"}, "alerts": []}

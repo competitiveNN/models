@@ -1,8 +1,8 @@
 {
   "metadata": {
     "exported_from": "Strata 2x B580 Optimization Closure",
-    "timestamp": 1795678869.1158497,
-    "timestamp_iso": "2026-11-26T07:41:09Z"
+    "timestamp": 1796545109.1498094,
+    "timestamp_iso": "2026-12-06T08:18:29Z"
   },
   "configuration": {
     "winning_config": "configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json",
@@ -11,8 +11,8 @@
     "validation_script": "scripts/final_b580_validation.sh"
   },
   "performance_targets": {
-    "decode_tok_s": 52.4,
-    "prefill_64k_tok_s": 2180.0,
+    "decode_tok_s": null,
+    "prefill_64k_tok_s": null,
     "context_length": 65536
   },
   "deployment_notes": [

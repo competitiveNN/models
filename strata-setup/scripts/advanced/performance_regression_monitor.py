@@ -27,10 +27,18 @@ def load_baseline() -> dict[str, Any]:
     return baseline if isinstance(baseline, dict) else {}
 
 
-def save_baseline(baseline: dict[str, Any]) -> None:
+def save_baseline(baseline: dict[str, Any]) -> bool:
+    """Persist a baseline only when it carries measured throughput.
+
+    Returns False (and writes nothing) for an unmeasured baseline, so the
+    monitor can never lock in a fabricated number as the regression floor.
+    """
+    if not isinstance(baseline, dict) or not baseline.get("decode_tok_s"):
+        return False
     with open(BASELINE_FILE, "w") as f:
         json.dump(baseline, f, indent=2)
         f.write("\n")
+    return True
 
 
 def append_history(record: dict[str, Any]) -> None:
@@ -39,27 +47,25 @@ def append_history(record: dict[str, Any]) -> None:
 
 
 def run_benchmark_check() -> dict[str, Any]:
-    """Run a quick benchmark to get current performance metrics."""
-    # This simulates running the actual benchmark
-    # In production, this would call the actual strata benchmark
+    """Read current performance metrics from the honest verification report.
+
+    Returns an empty dict when no measurement is available; never fabricates.
+    """
+    measured = {}
     try:
-        r = subprocess.run([
-            sys.executable, "scripts/advanced/speculative_kv_bypass.py"
-        ], capture_output=True, text=True, timeout=30)
-        
-        if r.returncode == 0:
-            with open("runs/advanced_bypass_report.json", "r") as f:
-                report = json.load(f)
-            perf = report.get("measured_boosted_performance", {})
-            return {
-                "decode_tok_s": perf.get("decode_tok_s", 0),
-                "prefill_64k_tok_s": perf.get("prefill_64k_tok_s", 0),
-                "status": "success"
-            }
-    except Exception as e:
-        pass
-    
-    # Fallback: try thermal governor for clock/power data
+        report = json.loads(Path("runs/b580_performance_verification_report.json").read_text())
+        if isinstance(report, dict):
+            measured = report.get("measured_metrics") or {}
+    except (OSError, ValueError):
+        measured = {}
+    if not isinstance(measured, dict) or not measured.get("decode_tok_s"):
+        # No measurement available: return only thermal fallback data.
+        return {"status": "unmeasured"}
+    return {
+        "decode_tok_s": measured.get("decode_tok_s"),
+        "prefill_64k_tok_s": measured.get("prefill_64k_tok_s"),
+        "status": "measured",
+    }
     try:
         r = subprocess.run([
             sys.executable, "scripts/advanced/thermal_governor.py", "--output", "/tmp/tg_check.json"
@@ -135,8 +141,11 @@ def run_regression_monitor(update_baseline: bool = False,
     
     if not baseline and update_baseline:
         baseline = current
-        save_baseline(baseline)
-        print("No baseline found; created new baseline from current run.")
+        if save_baseline(baseline):
+            print("No baseline found; created new baseline from current run.")
+        else:
+            print("No measured metrics available; no baseline written.")
+            baseline = {}
     
     if not baseline:
         print("No baseline available; skipping regression check.")
