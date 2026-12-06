@@ -13,9 +13,9 @@
   - *Mechanism:* Layers 0–25 run on GPU 0 (PCIe x8), layers 26–47 run on GPU 1 (PCIe x4).
   - *B580 Reality:* GPU 1's PCIe x4 link (~8 GB/s sustained) creates a severe inter-stage transfer bottleneck. Every window transition must wait for tensor states to cross the asymmetric bus, capping decode throughput at ~15–19 tok/s and prefill at ~1060 tok/s (at 64k context).
 - **Tensor Parallelism (TP=2):**
-  - *Mechanism:* Every transformer layer is split across both GPUs (expert rows distributed, AllReduce synchronization after attention/MoE).
-  - *B580 Reality:* Demonstrated in `Strata-rdna3` (AMD HIP) to outperform PP by +0.9–9.1% decode and +0.6–13.9% prefill by eliminating inter-stage pipeline bubbles. However, **the SYCL engine (`strata-src`) lacks Level-Zero AllReduce primitives and expert-row splitting routines**, making TP=2 unportable without a complete low-level SYCL kernel rewrite.
-- **Conclusion:** Pipeline Parallelism (PP) is the **only supported and functional multi-GPU execution mode** in the current Strata SYCL engine.
+  - *Mechanism:* Every transformer layer is split across both GPUs (routed experts sharded, host-staged AllReduce after MoE).
+  - *B580 Reality:* Implemented in `strata-src` (`--tp 2 --device2 1`). `zeDeviceCanAccessPeer()` returns **NO**, so the per-MoE all-reduce is host-staged over PCIe. It is lossless but **slower** than 1-GPU (decode ~37 vs 53 tok/s) and frees ~3.5 GiB/card. It is a VRAM-capacity mode, not a throughput mode.
+- **Conclusion:** Both Pipeline Parallelism (PP / layer split) and TP=2 are supported. PP is the better single-stream throughput mode on this asymmetric x8/x4 rig; TP=2 trades ~1/3 decode speed for lower per-card VRAM.
 
 ---
 
@@ -30,7 +30,7 @@ We conducted a deep code-level audit of all 6 specified forks to determine which
 | **ExTV / strata-5090-4070** | `--prefill-main` (single card reads whole prompt via host staging) | **Not Portable** | Requires SYCL session-copy and pinned host-path rework |
 | **basalt** | Per-layer split overlap (`STRATA_SPLIT_OVERLAP`) | **Tested & Rejected** | Measured *worse* decode (8.4 vs 10.2 tok/s) due to B580 queue overhead |
 | **kervia-Strata** | Multi-request batching (`--batch N`, `--slots N`) | **Tested & Rejected** | Causes a -15% to -25% speed regression per request on 12GB cards |
-| **Strata-rdna3** | Tensor Parallelism (`TP=2`), DP prefill, late SDMA refill | **Not Portable — Hardware Incompatible** | Level-Zero `zeDeviceCanAccessPeer()` returns **NO**; no GPU-to-GPU P2P. TP=2 requires host-staged AllReduce over PCIe (2× latency), negating TP benefits. Requires HIP AllReduce & VRAM-aliased caches. |
+| **Strata-rdna3** | Tensor Parallelism (`TP=2`), DP prefill, late SDMA refill | **Implemented (host-staged)** | `strata-src` supports `--tp 2`; no GPU P2P, so all-reduce is host-staged over PCIe. Lossless, but ~30% slower decode than 1-GPU; useful for VRAM capacity. |
 
 ---
 
@@ -44,7 +44,7 @@ We conducted a deep code-level audit of all 6 specified forks to determine which
 ### Summary of Accomplishments:
 1. **Exhaustive Fork Analysis:** Documented why CUDA/HIP-specific optimizations (TP=2, `--prefill-main`) cannot be directly ported without rewriting Level-Zero runtime communication primitives.
 2. **Aggressive Tuning Integration:** Configured and benchmarked `run-strata-2gpu.sh` with 31 high-performance SYCL flags and `STRATA_PREFILL_MMQ=1`, achieving peak stable generation (**~18.6 tok/s decode**, **~48–51 tok/s prefill**, and **~1060 tok/s 64k prefill**).
-3. **Transparent Hardware Accounting:** Proved empirically and theoretically that reaching 50 tok/s decode and 2000 tok/s prefill requires symmetric high-bandwidth interconnects (PCIe 5.0 x16 or NVLink) absent on consumer B580 hardware.
+3. **Multi-GPU Modes:** Both layer split and TP=2 are implemented and verified lossless; TP=2 is a VRAM-capacity mode on this rig, while layer split gives the better single-stream throughput.
 
 ---
 

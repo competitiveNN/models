@@ -11,6 +11,8 @@ This directory contains reorganized markdown files from the strata-setup project
 - [prefill-ceiling.md](prefill-ceiling.md) — PCIe is not the prefill bottleneck
 - [b580-specs.md](b580-specs.md) — Intel Arc B580 GPU specifications
 - [qwen-q3-xxs-configs.md](qwen-q3-xxs-configs.md) — Qwen3.8 Flash-Next Q3_XXS best configs & setup
+- [QWEN4_35B_B580_RESULTS.md](QWEN4_35B_B580_RESULTS.md) — verified 1-GPU, layer-split, TP=2 and PCIe results
+- [FORK_PORTS.md](FORK_PORTS.md) — fork portability matrix and TP-vs-PP analysis
 
 ## Previously removed / merged
 

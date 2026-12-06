@@ -130,18 +130,13 @@ For **TP=2** the exchange is 4× bigger (`I.ye` all-reduce = `4·N·top_k·D` by
 is the dominant TP overhead and it is **asymmetry-bound**: the same all-reduce over two x8 links would
 be ~1.4× faster.
 
-## Packed-S8 GEMV is not bit-exact in the SYCL port (pre-existing)
-`GpuModel::build_packed_s8` repacks the trunk matrices to S8_K slabs (`gemm_s8p_xmx` for N≥16,
-`gemv_s8p_f32` for N<16). On this port that path produces **wrong logits** — it is broken for **any**
-config that triggers it, not just TP:
-- TP=2 packed 2.27 GiB/card → `50 33431 7 5460 …` (garbage);
-- layer split packed 0.89/1.38 GiB → the same garbage;
-- both match 1-GPU exactly (`39 33431 1958 …`) with `STRATA_Q4_NO_PACK=1`.
-
-1-GPU Compact never triggers packing (only ~1.2 GiB free after load < the 2.27 GiB slab), which is why
-the 1-GPU numbers are unaffected. Packing only **duplicates** weights in VRAM, so it is now **opt-in**
-(`STRATA_Q4_PACK_FORCE=1`) in `q4_main.cpp`; the default path keeps the plain S8_K GEMV. With packing
-off the split drops to 6.88 GiB/card (from ~8.2). Fixing `repack_sk_s8`/`gemm_s8p_xmx` is follow-up.
+## Packed-S8 GEMV (fixed; opt-in)
+`build_packed_s8` now packs **S8_K only**. Packing S6_K was the bug: S6_K decodes as
+`q - 31.5`, but the int8 repack can only hold `q - 32`, a 0.5/weight bias. With S6 excluded,
+TP=2 and split packed runs match the plain greedy tokens exactly (`83 2789 13453 ...`).
+Packed S8 remains opt-in (`STRATA_Q4_PACK_FORCE=1`): it duplicates 1.52 GiB/card on TP
+(0.52/1.00 GiB on split) and is not consistently faster (TP decode 36.2 vs 37.1 tok/s;
+split 54.8 vs 50.1 at ctx64, 52.4 vs 53.8 at ctx256).
 
 ## `cudaSetDevice` before the last-streams read must follow the stage
 `prefill_prompt_with_mtp` reads `device_last_streams()` after the final prefill chunk. That pointer is
@@ -165,6 +160,7 @@ device-1 pointer on device 0's queue and abort in `gdn_run(decode)`.
 4. MTP rollback: populate `ids_verify` in `forward_impl` (was declared but never filled → "n_keep out of range").
 5. 2-GPU TP=2: `--tp 2` CLI, `Q4Engine::enable_tp` / `tp_allreduce`, expert-sharded Section-4 loading
    (`LoadOptions::expert_lo`/`expert_hi`), host-staged `I.ye` all-reduce + `I.h` broadcast, `tp_timings`.
-6. `build_packed_s8` is opt-in (`STRATA_Q4_PACK_FORCE=1`) — the SYCL packed-S8 GEMV is not bit-exact.
+6. `build_packed_s8` packs S8_K only (S6_K has a 0.5/weight int8 bias) and is opt-in
+   (`STRATA_Q4_PACK_FORCE=1`); packed TP/split greedy tokens now match the plain path.
 7. `Q4Engine::last_stream_device()` for the post-prefill `device_last_streams()` read (stage-aware).
 8. `--pcie-bench MiB [iters]` micro-benchmark (`q4_pcie_bench.cpp`) for the x8/x4 link analysis.
