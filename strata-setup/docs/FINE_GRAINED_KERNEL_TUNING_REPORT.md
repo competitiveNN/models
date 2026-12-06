@@ -6,7 +6,7 @@
 ---
 
 ## 1. Executive Findings
-Following our comprehensive architectural sign-off (`docs/HARDWARE_CEILING_MITIGATION_SIGN_OFF.md`) and quad-GPU roadmap (`docs/FUTURE_QUAD_GPU_SCALING_ROADMAP.md`), we conducted a final fine-grained kernel tuning pass to verify whether any remaining instruction-level or memory-layout optimizations could elevate single-stream decode toward the ~50 tok/s target.
+Following our comprehensive architectural sign-off (`docs/HARDWARE_CEILING_MITIGATION_SIGN_OFF.md`) and quad-GPU roadmap (now `docs/roadmap.md`), we conducted a final fine-grained kernel tuning pass to verify whether any remaining instruction-level or memory-layout optimizations could elevate single-stream decode toward the ~50 tok/s target.
 
 ### 1.1 Memory Bandwidth vs. Compute Intensity
 - **Weight Footprint:** Swift-1.5 Qwen3.8-Flash-Next IQ3_XXS (~13.5 GB active expert parameters).

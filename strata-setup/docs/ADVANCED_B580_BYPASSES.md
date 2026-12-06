@@ -3,7 +3,7 @@
 **Date:** 2026-11-25 (updated 2026-11-26 with engine-verification status)  
 **Objective:** Document candidate bypass strategies and clearly separate **engine-verified/wired** knobs from **unverified/no-op placeholders** on the current Strata SYCL engine (0.1.59).
 
-> **Verification note:** "Verified in binary/wired" means the flag appears in `run-strata-2gpu.sh` or engine logs/binary audit evidence recorded in `docs/B580_CEILING_AUDIT.md` and `docs/FORK_PORTS.md`. "Not in binary / no-op" means it was not present in the audited engine binary and should not be assumed effective.
+> **Verification note:** "Verified in binary/wired" means the flag appears in `run-strata-2gpu.sh` or engine logs/binary audit evidence recorded in `docs/B580_CEILING_AUDIT.md` and `docs/FORK_INTEGRATION.md`. "Not in binary / no-op" means it was not present in the audited engine binary and should not be assumed effective.
 
 ---
 
@@ -33,8 +33,8 @@ Rather than treating PCIe bandwidth and VRAM residency as immutable bottlenecks,
 | `STRATA_MIRROR_MIB` | Host mirror budget | **Verified/wired** | `run-strata-2gpu.sh` | Large values consume host RAM; profile-dependent. |
 | `STRATA_PCIE_SPLIT_MODE`, `STRATA_MOE_DMA_OVERLAP`, `STRATA_ASYNC_RING_BUFFER` | Advanced async DMA overlap | **Profile-present; engine effect unverified** | kernel-fused-max config, launch wiring added | Present in configs/wiring; not confirmed by 0.1.59 binary audit as effective. Treat as experimental until engine-source/binary confirms. |
 | `STRATA_PREFILL_FUSED`, `STRATA_KVA`, `STRATA_GDN_TC`, `STRATA_PREFILL_LAYER_MAJOR` | Kernel fusion/layout bypasses | **Not in audited binary / no-op** | `docs/B580_CEILING_AUDIT.md` no-op list | Do not count as active optimizations; remove from performance claims. |
-| `STRATA_SPLIT_OVERLAP` | Split overlap | **Tested & rejected** | `docs/FORK_PORTS.md` | Measured worse decode (8.4 vs 10.2 tok/s) due B580 queue overhead. |
-| TP=2 / AllReduce / head+expert tensor split | Multi-GPU parallelism | **Not portable / infeasible** | `docs/B580_CEILING_AUDIT.md`, `docs/FORK_PORTS.md` | No L0 P2P; SYCL engine lacks TP primitives. |
+| `STRATA_SPLIT_OVERLAP` | Split overlap | **Tested & rejected** | `docs/FORK_INTEGRATION.md` | Measured worse decode (8.4 vs 10.2 tok/s) due B580 queue overhead; flag absent from the shipped binary. |
+| TP=2 / AllReduce / head+expert tensor split | Multi-GPU parallelism | **Implemented in the SYCL port** | `docs/QWEN4_35B_B580_RESULTS.md`, `docs/FORK_INTEGRATION.md` | `--tp 2 --device2 1`: expert-sharded with host-staged all-reduce (no L0 P2P). Lossless; a VRAM-capacity mode (~37 tok/s decode, ~3.5 GiB/card freed), not a throughput mode. |
 
 ---
 
