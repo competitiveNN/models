@@ -1,0 +1,19 @@
+[Unit]
+Description=Strata SYCL inference server (2x Arc B580, native host)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/var/home/fra/dev/models/strata-setup/strata-src
+ExecStart=/usr/bin/python3.15 /var/home/fra/dev/models/strata-setup/strata-src/sycl/serve/server_intel.py --engine strata --config /var/home/fra/dev/models/strata-setup/runs/prod/config.json --port 1235
+Environment=LD_LIBRARY_PATH=/var/home/fra/.local/lib/strata-runtime/oneapi/compiler/2026.2/lib:/var/home/fra/.local/lib/strata-runtime/oneapi/mkl/2026.2/lib:/var/home/fra/.local/lib/strata-runtime/oneapi/redist/lib:/var/home/fra/.local/lib/strata-runtime/oneapi/umf/1.2/lib:/var/home/fra/.local/lib/strata-runtime/oneapi/tbb/latest/lib:/var/home/fra/.local/lib/strata-runtime/oneapi/dnnl/2026.2/lib
+Environment=IGC_EnableGEPSimplification=0
+Environment=SYCL_CACHE_PERSISTENT=1
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=600
+
+[Install]
+WantedBy=default.target

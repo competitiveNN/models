@@ -102,3 +102,4 @@ simple.txt
 # Run artifacts - keep only final reports (explicitly tracked)
 # runs/*.json (except final reports we explicitly commit)
 # runs/*.md (except final reports we explicitly commit)
+runs/prod/
