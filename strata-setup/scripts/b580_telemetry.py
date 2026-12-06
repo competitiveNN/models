@@ -7,10 +7,12 @@ to assist with strata-old diagnostics and operational monitoring.
 from __future__ import annotations
 
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gpu_tools import find_xpu_smi  # noqa: E402
 
 
 def run_cmd(args: list[str]) -> tuple[int, str, str]:
@@ -21,11 +23,28 @@ def run_cmd(args: list[str]) -> tuple[int, str, str]:
         return -1, "", str(e)
 
 
+def level_zero_present() -> bool:
+    """The Level-Zero loader is what the SYCL backend binds to; ask the loader
+    cache and the package manager, so it is found on rpm and deb systems."""
+    for path in ("/usr/lib64/libze_loader.so.1", "/usr/lib/x86_64-linux-gnu/libze_loader.so.1",
+                 "/usr/lib/libze_loader.so.1", "/usr/lib64/libze_loader.so"):
+        if Path(path).exists():
+            return True
+    rc, out, _ = run_cmd(["ldconfig", "-p"])
+    if rc == 0 and "libze_loader" in out:
+        return True
+    rc, out, _ = run_cmd(["rpm", "-q", "libze-loader"])
+    if rc == 0 and "libze" in out:
+        return True
+    rc, out, _ = run_cmd(["dpkg", "-l", "libze1"])
+    return rc == 0 and "libze1" in out
+
+
 def probe_telemetry() -> dict[str, any]:
     info = {"status": "ok", "xpu_smi": None, "sys_drm": [], "level_zero": None}
 
     # Check xpu-smi if available
-    xpu = shutil.which("xpu-smi")
+    xpu = find_xpu_smi()
     if xpu:
         rc, out, err = run_cmd([xpu, "discovery", "-j"])
         if rc == 0:
@@ -34,7 +53,9 @@ def probe_telemetry() -> dict[str, any]:
             except Exception:
                 info["xpu_smi"] = out
         else:
-            info["xpu_smi_error"] = err
+            info["xpu_smi_error"] = err or f"xpu-smi discovery failed rc={rc}"
+    else:
+        info["xpu_smi_error"] = "xpu-smi not found (set XPU_SMI or install the oneAPI runtime)"
 
     # Check DRM card paths
     drm_cards = sorted(Path("/sys/class/drm").glob("card[0-9]"))
@@ -49,8 +70,7 @@ def probe_telemetry() -> dict[str, any]:
         info["sys_drm"].append(card_info)
 
     # Check level zero libze1
-    rc, out, err = run_cmd(["dpkg", "-l", "libze1"])
-    info["level_zero"] = (rc == 0 and "libze1" in out)
+    info["level_zero"] = level_zero_present()
 
     return info
 

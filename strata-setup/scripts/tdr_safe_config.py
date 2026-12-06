@@ -28,9 +28,11 @@ import argparse
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gpu_tools import find_xpu_smi  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.abspath(os.path.join(HERE, "..", "strata-src"))
@@ -39,7 +41,7 @@ DEFAULT_SLOT_MIB = 1.7   # measured: ~1.66-1.7 MiB per expert slot on this pack
 
 def probe_gpus():
     """Return (count, [total_vram_mib...]) using xpu-smi, or (0, [])."""
-    exe = shutil.which("xpu-smi")
+    exe = find_xpu_smi()
     if not exe:
         return 0, []
     try:

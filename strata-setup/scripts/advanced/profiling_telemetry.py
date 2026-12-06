@@ -18,12 +18,42 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from gpu_tools import find_xpu_smi  # noqa: E402
+
 
 class ProfilingTelemetry:
     def __init__(self, history_dir: str = "runs/profiling_history") -> None:
         self.history_dir = Path(history_dir)
         self.history_dir.mkdir(parents=True, exist_ok=True)
         self.samples = deque(maxlen=100)
+
+    def _collect_gpu(self, dev: int) -> dict[str, Any]:
+        """One card's sample; a tool or query fault is reported, never silent."""
+        xpu_smi = find_xpu_smi()
+        if xpu_smi is None:
+            return {"error": "xpu_smi_not_found"}
+        try:
+            r = subprocess.run(
+                [xpu_smi, "--query-gpu=temperature.gpu,power.draw,clocks.current.graphics,utilization.gpu",
+                 f"--id={dev}", "--format=csv,noheader,nounits"],
+                capture_output=True, text=True, timeout=5
+            )
+        except Exception as e:  # noqa: BLE001
+            return {"error": f"collection_failed: {e}"}
+        if r.returncode != 0:
+            return {"error": f"xpu_smi_failed: {(r.stderr or r.stdout).strip()[:200]}"}
+        vals = [v.strip() for v in r.stdout.strip().split(",")]
+        if len(vals) < 4:
+            return {"error": f"xpu_smi_bad_output: {r.stdout.strip()[:200]}"}
+        def num(i: int) -> float:
+            return float(vals[i]) if vals[i] not in ("N/A", "") else 0.0
+        return {
+            "temp_c": num(0),
+            "power_w": num(1),
+            "clock_mhz": num(2),
+            "util_pct": num(3),
+        }
 
     def collect_sample(self) -> dict[str, Any]:
         """Collect a single profiling sample from xpu-smi and system."""
@@ -33,40 +63,9 @@ class ProfilingTelemetry:
         }
         
         # GPU telemetry
-        try:
-            r = subprocess.run(
-                ["xpu-smi", "--query-gpu=temperature.gpu,power.draw,clocks.current.graphics,utilization.gpu", 
-                 "--id=0", "--format=csv,noheader,nounits"],
-                capture_output=True, text=True, timeout=5
-            )
-            if r.returncode == 0:
-                vals = [v.strip() for v in r.stdout.strip().split(",")]
-                sample["gpu_0"] = {
-                    "temp_c": float(vals[0]) if vals[0] != "N/A" else 0.0,
-                    "power_w": float(vals[1]) if vals[1] != "N/A" else 0.0,
-                    "clock_mhz": float(vals[2]) if vals[2] != "N/A" else 0.0,
-                    "util_pct": float(vals[3]) if vals[3] != "N/A" else 0.0,
-                }
-        except Exception:
-            sample["gpu_0"] = {"error": "collection_failed"}
-        
-        try:
-            r = subprocess.run(
-                ["xpu-smi", "--query-gpu=temperature.gpu,power.draw,clocks.current.graphics,utilization.gpu", 
-                 "--id=1", "--format=csv,noheader,nounits"],
-                capture_output=True, text=True, timeout=5
-            )
-            if r.returncode == 0:
-                vals = [v.strip() for v in r.stdout.strip().split(",")]
-                sample["gpu_1"] = {
-                    "temp_c": float(vals[0]) if vals[0] != "N/A" else 0.0,
-                    "power_w": float(vals[1]) if vals[1] != "N/A" else 0.0,
-                    "clock_mhz": float(vals[2]) if vals[2] != "N/A" else 0.0,
-                    "util_pct": float(vals[3]) if vals[3] != "N/A" else 0.0,
-                }
-        except Exception:
-            sample["gpu_1"] = {"error": "collection_failed"}
-        
+        sample["gpu_0"] = self._collect_gpu(0)
+        sample["gpu_1"] = self._collect_gpu(1)
+
         self.samples.append(sample)
         return sample
 

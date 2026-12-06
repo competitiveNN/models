@@ -19,10 +19,16 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import shutil
 import subprocess
+import sys
 import time
+from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from gpu_tools import find_xpu_smi  # noqa: E402
+
+_find_xpu_smi = find_xpu_smi
 
 DEFAULT_OUTPUT = "runs/thermal_governor_report.json"
 THERMAL_LIMIT_C = 85.0
@@ -41,21 +47,6 @@ def _run(cmd: list[str], timeout: float = 10.0) -> dict[str, Any]:
         }
     except Exception as e:  # noqa: BLE001
         return {"ok": False, "error": str(e)}
-
-
-def _find_xpu_smi() -> str | None:
-    """xpu-smi ships with the oneAPI runtime; it is not always on PATH (flatpak hosts, containers)."""
-    candidates = [os.environ.get("XPU_SMI"), shutil.which("xpu-smi")]
-    candidates += [
-        "/usr/bin/xpu-smi",
-        "/usr/local/bin/xpu-smi",
-        "/opt/intel/oneapi/bin/xpu-smi",
-        "/run/host/usr/bin/xpu-smi",
-    ]
-    for c in candidates:
-        if c and os.path.isfile(c) and os.access(c, os.X_OK):
-            return c
-    return None
 
 
 def collect_governor_telemetry(device_ids: list[int]) -> dict[str, Any]:
