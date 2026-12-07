@@ -32,6 +32,10 @@ runs/xpu-measurement-*.*
 runs/bench-*.json
 runs/profiling_history/
 
+# Qwen4-35B serving artifacts (run-qwen4-35b-2gpu.sh: absolute paths, the converted tokenizer)
+configs/qwen4-35b-a3b-*-2gpu.json
+runs/qwen4-tokenizer/
+
 # External directories (not part of this repo)
 ghcr-engine/
 hostcompiler/

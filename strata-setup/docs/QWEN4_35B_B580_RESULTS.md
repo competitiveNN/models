@@ -40,6 +40,33 @@ strata-q4-lite --model Qwen4-35B-A3B-Compact.strata \
 ... --pcie-bench 64 10        # 64 MiB per transfer, 10 iterations
 ```
 
+## OpenAI-compatible server (`--serve`)
+
+The port has the engine's server mode, so Strata's own HTTP server
+(`terminal/serve/server.py`) wraps it unchanged: the server starts
+`strata-q4-lite --serve …`, speaks the line protocol (INFO / READY / PP / T /
+STAT / DONE, GEN in, STOP and QUIT) and serves the OpenAI API.
+
+```
+./run-qwen4-35b-2gpu.sh --mode split     # layer split 20/20 (default)
+./run-qwen4-35b-2gpu.sh --mode tp        # TP=2, expert-parallel
+./run-qwen4-35b-2gpu.sh --mode single    # one card
+```
+The script checks the engine binary and the model files, converts the model's
+Hugging Face tokenizer into the pack's `tokenizer/` (vocab.json, merges.txt,
+token_type.json) with Strata's own converter (`pre "qwen35"`), writes the run
+config (`configs/qwen4-35b-a3b-<mode>-2gpu.json`) and serves on
+`127.0.0.1:8095` (`--api-key sk-local-123`).
+
+Measured through the HTTP API (2× B580, layer split 20, ctx 8192):
+`"what is the capital of France?"` → a correct one-sentence answer with
+`reasoning_content`, 33 prompt tokens at 111 tok/s prefill and 52 tokens at
+**47.6 tok/s decode** (the split's bench figure is 48.68).
+
+There is **no GGUF model loader** in the SYCL port: `--model` takes a `.strata`
+build and `--ple-gguf` the PLE n-gram table. The Unsloth GGUF route (UD-IQ3_XXS
+and friends) belongs to the other engine, `strata`, in the container.
+
 ## 2-GPU layer split (ported into the SYCL engine)
 `--split N --device2 D` splits the 40 layers: stage0 runs `[0,N)` on `--device`, stage1 runs
 `[N,40)` + head on `--device2`. The boundary hidden state `h` (and PLE conv history) is staged
@@ -167,3 +194,8 @@ device-1 pointer on device 0's queue and abort in `gdn_run(decode)`.
    (`STRATA_Q4_PACK_FORCE=1`); packed TP/split greedy tokens now match the plain path.
 7. `Q4Engine::last_stream_device()` for the post-prefill `device_last_streams()` read (stage-aware).
 8. `--pcie-bench MiB [iters]` micro-benchmark (`q4_pcie_bench.cpp`) for the x8/x4 link analysis.
+9. Host USM in one context across every GPU (`strata::sy::host_ctx()`): a host buffer bound to a
+   single device's context aborts in the Intel OpenCL driver's SVM enqueue (`enqueue_svm.h:308`)
+   as soon as another device's queue touches it.
+10. `--serve`: the port's own server mode (`q4_serve.hpp`), the same line protocol as the upstream
+    `engine/src/q4lite/q4_serve.hpp`, so `terminal/serve/server.py` serves the OpenAI API over it.

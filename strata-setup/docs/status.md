@@ -26,6 +26,11 @@ Real-engine inference runs on 1 and 2 GPUs, is lossless under layer split, TP=2 
 
 MTP (`--mtp ... --spec 2`) adds 1.56× (1-GPU) / 1.69× (2-GPU split) and stays lossless.
 
+The Qwen4-35B build is served over the OpenAI API by the engine's own server mode
+(`strata-q4-lite --serve`): `./run-qwen4-35b-2gpu.sh --mode split|tp|single`
+(strata-src/terminal/serve/server.py wraps the engine). Measured through HTTP on
+2× B580 (layer split 20): 47.6 tok/s decode, 111 tok/s prefill.
+
 ## Why prefill is not the only limit
 
 Prefill on the 2× PP=2 path rests on 3 qualifying samples; the 64k figure (~1000–1212 tok/s) is
