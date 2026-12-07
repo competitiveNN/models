@@ -15,7 +15,8 @@
 	url = https://github.com/alibaba/MNN.git
 [submodule "strata-setup/strata-src"]
 	path = strata-setup/strata-src
-	url = https://github.com/Niko1221/Strata.git
+	url = https://github.com/competitiveNN/Strata.git
+	branch = 2xb580
 [submodule "grimoire-setup/GRIMOIRE"]
 	path = grimoire-setup/GRIMOIRE
 	url = https://github.com/doopeworld/GRIMOIRE

@@ -7,7 +7,7 @@ on:
   push:
     branches: [ master, main ]
     paths:
-      - 'strata-old-source/**'
+      - 'strata-setup/strata-src'
       - 'Containerfile.strata'
       - 'scripts/coherence.py'
       - 'bench-coherence-2xb580.py'

@@ -39,9 +39,6 @@ hostoneapi/
 lib/
 lib_container/
 oneapi-libs/
-strata-old-source/
-strata-src-clean/
-strata-src-main/
 
 # Parent directory external repos (git submodules or separate projects)
 ../Strata-rdna3/

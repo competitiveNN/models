@@ -1,12 +1,18 @@
 # strata-old: 2x Intel Arc B580 (TP2) — Build, Run, and Coherence Gate
 
+> **Source layout (2026-12-07):** the legacy `strata-src/` snapshot and the
+> `strata-src-clean/` / `strata-src-main/` clones were removed. There is one source
+> tree, `strata-src/`, on branch **2xb580** of `competitiveNN/Strata` (upstream main
+> `209be8e612` + the B580 layer-split / TP=2 / CLI-validation / CI commits). The
+> paths below that named `strata-src/` now resolve inside `strata-src/`.
+
 ## Image
 
 - Tag: `localhost/strata-old:latest`
-- Built from: `Containerfile.strata` (context includes `strata-old-source/`)
+- Built from: `Containerfile.strata` (context includes `strata-src/`)
 - Base: Intel Deep Learning Essentials (Ubuntu 24.04, oneAPI 2025.3)
 - Runtime libs: oneAPI 2026.2 compiler/MKL/redist/UMF (Level-Zero uses the system `libze1`, because the 2026.2 build requires glibc >= 2.41)
-- Engine: `0.1.59-linux-x86_64-sycl` (bundled in `strata-old-source/components/engine/`)
+- Engine: `0.1.59-linux-x86_64-sycl` (bundled in `strata-src/components/engine/`)
 
 ## Build
 
@@ -14,7 +20,7 @@
 podman build -f Containerfile.strata -t localhost/strata-old:latest .
 ```
 
-`.dockerignore` must keep `strata-old-source/` and `oneapi-libs/` in the context.
+`.dockerignore` must keep `strata-src/` and `oneapi-libs/` in the context.
 
 ## Run (2x B580, tensor parallel 2)
 
@@ -46,11 +52,11 @@ unit tests in `tests/test_coherence.py`.
 
 ## History of fixes
 
-- `reasoning_loop_recovery` defaults to `"recover"` in `strata-old-source/terminal/serve/server.py`
+- `reasoning_loop_recovery` defaults to `"recover"` in `strata-src/terminal/serve/server.py`
   so repetitive reasoning artifact tokens trigger automatic recovery/restart instead of looping.
 - oneAPI 2026.2 Level-Zero library removed from image (glibc 2.41 incompatibility on Ubuntu 24.04).
 - Engine component copied to `/root/.local/share/strata/components/engine/` during image build.
-- **PLE shard selection fixed** in `strata-old-source/terminal/strata_cli/launch/adopt.py`:
+- **PLE shard selection fixed** in `strata-src/terminal/strata_cli/launch/adopt.py`:
   instead of blindly using the last shard (`shards[-1]`), the code now scans shards for the
   `per_layer_token_embd.weight` tensor (Swift puts it in shard 1). This eliminates the need
   for an external `adopt_patched.py` mount.

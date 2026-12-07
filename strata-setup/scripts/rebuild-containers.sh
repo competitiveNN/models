@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-echo "=== 1/4: base strata-sycl-dev image ==="
+echo "=== 1/3: base strata-sycl-dev image ==="
 podman build -t localhost/strata-sycl-dev:latest -f Dockerfile .
 
 WORK=/tmp/strata-build
@@ -26,28 +26,14 @@ stage() {
   rm -f "$dst/.dockerignore" "$dst/bin/strata"
 }
 
-echo "=== 2/4: stage old (36011f87) ==="
+# One source tree (branch 2xb580 of competitiveNN/Strata) builds the single image.
+echo "=== 2/3: stage strata-src ==="
 stage strata-src pkg-old
+mkdir -p "$WORK/pkg-old/sycl/serve"
+cp "$ROOT/strata-src/sycl/serve/strata-sycl-direct.sh" "$WORK/pkg-old/sycl/serve/strata-sycl-direct.sh"
+chmod +x "$WORK/pkg-old/sycl/serve/strata-sycl-direct.sh"
 
-echo "=== 3/4: stage edge (strata-src-clean) ==="
-stage strata-src-clean pkg-edge
-# edge fixes: normalize paths + direct exec script
-mkdir -p "$WORK/pkg-edge/sycl/serve"
-cp "$ROOT/strata-src/sycl/serve/strata-sycl-direct.sh" "$WORK/pkg-edge/sycl/serve/strata-sycl-direct.sh"
-chmod +x "$WORK/pkg-edge/sycl/serve/strata-sycl-direct.sh"
-python3 - "$WORK/pkg-edge" << 'PY'
-import json,sys
-d=json.load(open(sys.argv[1]+'/strata-swift-iq3_xxs-2gpu-clean.json'))
-def fix(o):
-    if isinstance(o,str): return o.replace('strata-src-clean','strata-src')
-    if isinstance(o,list): return [fix(x) for x in o]
-    if isinstance(o,dict): return {k:fix(v) for k,v in o.items()}
-    return o
-d=fix(d); d['exe']='/work/strata-src/sycl/serve/strata-sycl-direct.sh'; d['cwd']='/work/strata-src'
-json.dump(d, open(sys.argv[1]+'/strata-swift-iq3_xxs-2gpu-clean.json','w'), indent=2)
-PY
-
-CF_OLD="$WORK/Containerfile.pkg-old"; CF_EDGE="$WORK/Containerfile.pkg-edge"
+CF_OLD="$WORK/Containerfile.pkg-old"
 cat > "$CF_OLD" << 'EOF'
 FROM localhost/strata-sycl-dev:latest
 COPY . /work/strata-src
@@ -57,11 +43,8 @@ ENV STRATA_CONFIG=/work/strata-src/strata-swift-iq3_xxs-2gpu-clean.json STRATA_P
 ENTRYPOINT ["/usr/bin/tini", "--", "/bin/bash"]
 CMD ["-c", "cd /work/strata-src && exec python3 sycl/serve/server_intel.py --engine strata --config ${STRATA_CONFIG} --port ${STRATA_PORT}"]
 EOF
-cp "$CF_OLD" "$CF_EDGE"
-
-echo "=== 4/4: build images ==="
+echo "=== 3/3: build image ==="
 cd "$WORK/pkg-old"  && podman build -t localhost/strata-old:latest  -f "$CF_OLD"  .
-cd "$WORK/pkg-edge" && podman build -t localhost/strata-edge:latest -f "$CF_EDGE" .
 
-echo "DONE: images built"
+echo "DONE: image built"
 podman images | grep -i strata

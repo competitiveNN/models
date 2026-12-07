@@ -3,12 +3,12 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ADOPT_DIR = ROOT / "strata-old-source" / "terminal" / "strata_cli" / "launch"
-SERVE_DIR = ROOT / "strata-old-source" / "terminal" / "serve"
+ADOPT_DIR = ROOT / "strata-src" / "terminal" / "strata_cli" / "launch"
+SERVE_DIR = ROOT / "strata-src" / "terminal" / "serve"
 SCRIPTS_DIR = ROOT / "scripts"
 
 sys.path.insert(0, str(ADOPT_DIR))
-sys.path.insert(0, str(ROOT / "strata-old-source" / "terminal"))
+sys.path.insert(0, str(ROOT / "strata-src" / "terminal"))
 
 import adopt  # noqa: E402
 

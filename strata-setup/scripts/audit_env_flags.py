@@ -14,7 +14,7 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_SOURCE_DIRS = ["strata-src", "strata-src-clean", "strata-src-main"]
+DEFAULT_SOURCE_DIRS = ["strata-src"]
 FLAG_RE = re.compile(r"\bSTRATA_[A-Z0-9_]+\b")
 # Build/artifact dirs are noisy and slow; source-of-truth is .cpp/.h/.hpp/.py/.sh/.cmake
 GREP_EXCLUDES = [

@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ADOPT_DIR = ROOT / "strata-old-source" / "terminal" / "strata_cli" / "launch"
+ADOPT_DIR = ROOT / "strata-src" / "terminal" / "strata_cli" / "launch"
 sys.path.insert(0, str(ADOPT_DIR))
 
 import adopt  # noqa: E402

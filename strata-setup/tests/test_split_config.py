@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SERVE_DIR = ROOT / "strata-old-source" / "terminal" / "serve"
+SERVE_DIR = ROOT / "strata-src" / "terminal" / "serve"
 sys.path.insert(0, str(SERVE_DIR))
 
 import split  # noqa: E402
