@@ -6,7 +6,7 @@ Downloads or deletes GGUF models, keeping models.ini in sync.
 Usage:
     python hf.py download <model_name>
     python hf.py download <user>/<model_name>
-    python hf.py download <user>/<model_name> --quantization <quant>
+    python hf.py download <user>/<model_name> --quantization <quant>[,<quant>...]
     python hf.py download <model_name> --quantization <quant>
     python hf.py download <model_name> --exclude-files <regex>[,<regex>...]
     python hf.py delete <model_dir> [--force]
@@ -995,7 +995,9 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
     Args:
         repo_id: Repository ID to download
         local_dir: Local directory to save the model
-        quantization: Quantization type to search for (if None, downloads all except excluded)
+        quantization: Quantization type(s) to search for — a string or list of strings
+                      (if None, downloads all except excluded). Comma-separated values
+                      are split into a list by the caller.
         exclude_quantizations: List of quantization types to exclude
         format_type: Model format ('auto', 'gguf', 'openvino')
         files: Pre-fetched list of files (optional, will fetch if not provided)
@@ -1092,11 +1094,23 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
     special_gguf_files = other_special_files + selected_mmproj + selected_dspark
     
     if quantization:
-        # Find model files matching the specific quantization
-        matching_model_files = find_quantized_files(model_gguf_files, quantization)
-        
+        # Normalize to a list (caller already splits on comma, but be defensive)
+        if isinstance(quantization, str):
+            quantization = [quantization]
+
+        # Find model files matching each quantization, combining all matches
+        matching_model_files = []
+        for quant in quantization:
+            found = find_quantized_files(model_gguf_files, quant)
+            if not found:
+                print(f"⚠ No model files found matching quantization '{quant}'")
+                continue
+            for f in found:
+                if f not in matching_model_files:
+                    matching_model_files.append(f)
+
         if not matching_model_files:
-            print(f"✗ No model files found matching quantization '{quantization}'")
+            print(f"✗ No model files found matching any quantization")
             print("Available model files:")
             for file in sorted(model_gguf_files):
                 print(f"  - {file}")
@@ -1105,13 +1119,14 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
                 for file in sorted(special_gguf_files):
                     print(f"  - {file}")
             sys.exit(1)
-        
+
+        quant_str = ", ".join(quantization)
         if len(matching_model_files) > 1:
-            print(f"Multiple model files found matching '{quantization}':")
+            print(f"Multiple model files found matching '{quant_str}':")
             for i, file in enumerate(matching_model_files, 1):
                 size = file_sizes.get(file) if isinstance(file_sizes, dict) else None
                 print(f"  {i}. {file} ({format_size(size)})")
-            
+
             try:
                 choice = input("Select file number (or press Enter for all): ").strip()
                 if choice:
@@ -1124,7 +1139,7 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
             except (ValueError, KeyboardInterrupt):
                 print("Invalid input or cancelled")
                 sys.exit(1)
-        
+
         # Combine all files: non-gguf + special gguf + selected model files
         files_to_download = non_gguf_files + special_gguf_files + matching_model_files
         print(f"Downloading {len(files_to_download)} files:")
@@ -1177,6 +1192,7 @@ def main():
   hf.py download microsoft/DialoGPT-medium
   hf.py download llama-2-7b-chat --quantization Q4_K_M
   hf.py download unsloth/llama-2-7b-bnb-4bit --quantization UD-Q8_0
+  hf.py download ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF --quantization iq3_xxs,ngram-q8
   hf.py download llama-2-7b-chat --exclude-quantization Q2_K --exclude-quantization Q3_K_S
   hf.py download llama-2-7b-chat --exclude-files 'safetensors$,\\.pth$'
   hf.py download intel/llama-2-7b-chat-int4-ov --format openvino
@@ -1193,7 +1209,7 @@ def main():
         help="Download a model"
     )
     download_parser.add_argument("model", help="Model name or user/model_name to download")
-    download_parser.add_argument("--quantization", "-q", default="UD-Q4_K_XL", help="Quantization type (default: UD-Q4_K_XL)")
+    download_parser.add_argument("--quantization", "-q", default="UD-Q4_K_XL", help="Quantization type(s), comma-separated for multiple (e.g. 'iq3_xxs,ngram-q8') (default: UD-Q4_K_XL)")
     download_parser.add_argument("--user", "-u", default="unsloth", help="Default user if not specified in model name (default: unsloth)")
     download_parser.add_argument("--no-quantization", action="store_true", help="Download original model without quantization suffix")
     download_parser.add_argument("--list-files", "-l", action="store_true", help="List all .gguf files in the repository without downloading")
@@ -1270,7 +1286,10 @@ def main():
             exclude_quantizations = None
             local_dir = model_name
         else:
-            quantization = args.quantization if not args.exclude_quantization else None
+            if args.exclude_quantization:
+                quantization = None
+            else:
+                quantization = [q.strip() for q in args.quantization.split(",") if q.strip()]
             exclude_quantizations = args.exclude_quantization
             local_dir = model_name
 
