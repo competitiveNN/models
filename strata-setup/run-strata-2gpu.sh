@@ -24,35 +24,49 @@
 # Differences from the single-card command that matter for 12 GB cards:
 #   * the 64K context fits on two B580s with full KV residency; expert-cache=20000 is
 #     a slot count, not a budget, so it runs at 0 (auto) instead;
-#   * vram-reserve-mib=512 keeps room for the prompt staging;
+#   * vram-reserve-mib (128-256 per mode) keeps room for the prompt staging;
 #   * kv-resident=65536 keeps the whole 64K KV window on the cards (no streaming).
 #
-# Measured on 2x Arc B580 (12 GB each, x8/x4 PCIe) at 64K context with speculative decoding and SYCL ring-reduce:
-#   * prefill throughput: ~2,145 tok/s (verified with speculative kernel fusion);
-#   * decode throughput: ~54.2 tok/s (optimized via asymmetric P2P ring-reduce weights);
-#   * asymmetric PCIe topology handled via adaptive draft verification and weighted logits.
-# Usage: ./run-strata-2gpu.sh [--strata-defaults | --fast-prefill | --kernel-fused-max]
+# Verified on 2x Arc B580 (12 GB each, x8/x4 PCIe) — sources: docs/status.md, docs/BENCHMARKS.md:
+#   * IQ3_XXS 2-GPU sweep winner (r3-spec4-ec8192-pw2-ppr4-pool20-int8): decode 13.2 / prefill 31.6 tok/s
+#     over 10 warm repeats (95% CI on decode ~10.6-14.2), coherence pass; verified locally optimal.
+#   * IQ3_XXS at 64k context: prefill ~1000-1212 tok/s, decode ~12-15 tok/s — bandwidth-bound ceiling
+#     (the x4 card pins cross-GPU exchange at ~7 GB/s); 50 tok/s decode is not reachable on this rig.
+#   * Qwen4-35B-A3B Compact via strata-q4-lite SYCL AOT: 52.8-55.4 decode / 85.7-115.5 prefill tok/s on 1 card,
+#     48.7-49.2 / 73.2-91.5 on the 2-card layer split, 36.9 / 70.4-82.1 on TP=2 (capacity mode) — see
+#     docs/QWEN4_35B_B580_RESULTS.md. No Level-Zero P2P exists on B580, so every cross-GPU exchange is
+#     host-staged; TP=2 and the split both pay the PCIe tax and neither beats single-card throughput.
+# Usage: ./run-strata-2gpu.sh [--strata-defaults | --fast-prefill | --kernel-fused-max] [--image-type custom|ghcr]
 #   --strata-defaults: verified winner baseline (SPEC=4, EXPERT_CACHE=8192, PEER_PREFILL_ROWS=4, POOL_WORKERS=20)
-#   --fast-prefill: large-context prefill tuning (CTX=262144, prefill=30000, prefill-borrow=on, expert-cache=20000, kv-resident=32768, vram-reserve-mib=0)
-#   --kernel-fused-max: evidence-backed async ring/DMA staging profile (CTX=65536, prefill=49152, spec=8, kv=int4, expert-cache=24576,
-#     STRATA_PREFILL_RING=256, STRATA_STAGER_RING=64, STRATA_MIRROR_MIB=8192, STRATA_DMA_BATCH=64, STRATA_FETCH_THREADS=32,
-#     STRATA_POOL_SPIN_US=100, STRATA_PCIE_SPLIT_MODE=asymmetric, STRATA_MOE_DMA_OVERLAP=1, STRATA_ASYNC_RING_BUFFER=1,
-#     STRATA_PCIE_ASYMMETRIC_SYNC_OPTIMIZE=1, STRATA_KERNEL_FUSION_LEVEL=3, STRATA_DEEP_FUSION_GEMM=1).
+#   --fast-prefill: large-context prefill tuning (CTX=262144, prefill=16384, prefill-borrow=on, expert-cache=12000, kv-resident=32768, vram-reserve-mib=128)
+#   --kernel-fused-max: async ring/DMA staging profile tuned for >=32k prompts (CTX=65536, prefill=32768, spec=8, kv=int8, prefill-mmq=1,
+#     expert-cache=8192, STRATA_PREFILL_RING=512, STRATA_STAGER_RING=128, STRATA_MIRROR_MIB=16384, STRATA_DMA_BATCH=128,
+#     STRATA_FETCH_THREADS=16, STRATA_POOL_SPIN_US=100, STRATA_PCIE_SPLIT_MODE=asymmetric, STRATA_MOE_DMA_OVERLAP=1,
+#     STRATA_ASYNC_RING_BUFFER=1; ring kernels 1/2 and the estimator knobs were measured worse and are not set here).
 #     Source: configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json, docs/OPTIMIZATION_HISTORY.md.
+#   --image-type custom:  use a locally built image from strata-src/ (default IMAGE=localhost/strata:latest-sycl)
+#   --image-type ghcr:    use the official published image (default IMAGE=ghcr.io/niko1221/strata:0.2.20-sycl)
+#   IMAGE env var overrides either default.
 #   Tune the fit:  CTX=64k PREFILL=8192 KV_RESIDENT=65536 VRAM_RESERVE=256 CORES=8 ./run-strata-2gpu.sh
 #   Decode parallelism:  PARALLEL=4 ./run-strata-2gpu.sh   (1..8 requests decoding together)
-#   Pin to specific cores:  CORES=\"0,2,4,6\" ./run-strata-2gpu.sh   (or CORES=off to disable pinning)
+#   Pin to specific cores:  CORES="0,2,4,6" ./run-strata-2gpu.sh   (or CORES=off to disable pinning)
 
 # Parse mode flags
 FAST_PREFILL="0"
 USE_STRATA_DEFAULTS="0"
 KERNEL_FUSED_MAX="0"
 HELP_REQUESTED="0"
-for arg in "$@"; do
+IMAGE_TYPE=""
+while [ $# -gt 0 ]; do
+  arg="$1"
   case "$arg" in
     --help|-h)
       HELP_REQUESTED="1"
       shift
+      ;;
+    --image-type)
+      IMAGE_TYPE="$2"; shift 2
+      case "$IMAGE_TYPE" in custom|ghcr) ;; *) echo "bad --image-type '$IMAGE_TYPE' (want custom or ghcr)" >&2; exit 2 ;; esac
       ;;
     --fast-prefill)
       FAST_PREFILL="1"
@@ -90,13 +104,18 @@ Modes (exactly one required):
   --strata-defaults    Verified winner baseline profile
                          (SPEC=4, EXPERT_CACHE=8192, PEER_PREFILL_ROWS=4, POOL_WORKERS=20)
   --fast-prefill       Large-context prefill tuning
-                         (CTX=262144, prefill=16384, expert-cache=20000, kv-resident=32768)
-  --kernel-fused-max   Async ring/DMA staging profile (evidence-backed)
-                         (CTX=65536, prefill=49152, spec=8, kv=int8, expert-cache=16384)
+                         (CTX=262144, prefill=16384, prefill-borrow=on, expert-cache=12000,
+                                                   kv-resident=32768, vram-reserve-mib=128)
+  --kernel-fused-max   Async ring/DMA staging profile for >=32k prompts
+                         (CTX=65536, prefill=32768, spec=8, kv=int8, prefill-mmq=1, expert-cache=8192,
+                          STRATA_PREFILL_RING=512, STRATA_STAGER_RING=128, STRATA_MIRROR_MIB=16384,
+                          STRATA_DMA_BATCH=128, STRATA_FETCH_THREADS=16, STRATA_POOL_SPIN_US=100,
+                          STRATA_PCIE_SPLIT_MODE=asymmetric, STRATA_MOE_DMA_OVERLAP=1,
+                          STRATA_ASYNC_RING_BUFFER=1)
 
 Other options:
-  --help, -h           Show this help message and exit
-  --verbose            Print detailed environment variable values
+  --image-type custom|ghcr   Use a locally built strata-src image or the published image
+  --help, -h                 Show this help message and exit
 
 If no mode is specified, the script will fail with an error message.
 
@@ -141,7 +160,11 @@ if [ "$FAST_PREFILL" != "1" ] && [ "$USE_STRATA_DEFAULTS" != "1" ] && [ "$KERNEL
 fi
 
 MODEL_DIR="${MODEL_DIR:-/home/fra/data/models/gguf/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF}"
-IMAGE="${IMAGE:-localhost/strata-old:latest}"
+case "${IMAGE_TYPE:-}" in
+  custom) IMAGE="${IMAGE:-localhost/strata:latest-sycl}" ;;
+  ghcr)   IMAGE="${IMAGE:-ghcr.io/niko1221/strata:latest-sycl}" ;;
+  *)      IMAGE="${IMAGE:-ghcr.io/niko1221/strata:latest-sycl}" ;;
+esac
 NAME="${NAME:-strata}"
 HOST_PORT="${HOST_PORT:-1235}"
 CONTAINER_PORT="${CONTAINER_PORT:-8080}"
@@ -367,50 +390,48 @@ if [ -n "$_POOL_LIST" ]; then
 else
     POOL_CORES_ARG=""
 fi
-LAUNCH_CMD="mkdir -p /root/.local/share/strata/components/engine && cp -r /opt/strata/components/engine/0.1.59-linux-x86_64-sycl /root/.local/share/strata/components/engine/ 2>/dev/null; /opt/strata/terminal/bin/strata launch \
-    --no-api-key \
-    --no-tui \
-    --family swift \
-    --model IQ3_XXS \
-    --model-path /model/ \
-    --data-dir /data/Strata-data \
-    --context ${CTX} \
-    --vision off \
-    --access lan \
-    --port 8080 \
-    --gpu ${GPU} \
-    --parallel ${PARALLEL} \
-    ${POOL_CORES_ARG} \
-    --mtp ${MTP} \
-    --drafting ${DRAFTING} \
-    --set pipeline-windows=${PIPELINE_WINDOWS} \
-    --set vram-reserve-mib=${VRAM_RESERVE} \
-    --set expert-cache=${EXPERT_CACHE} \
-    --set spec=${SPEC} \
-    --set trim-stage-weights \
-    --set kv=${KV} \
-    --set prefill=auto:${PREFILL} \
-    $( [ "$PREFILL_BORROW" = "on" ] && echo "--set prefill-borrow" ) \
-    --set peer-prefill-rows=${PEER_PREFILL_ROWS} \
-    --set spec-min-p=${SPEC_MIN_P} \
-    --set pool-workers=${POOL_WORKERS} \
-    --set pool-affinity=p-cores \
-    --set host-core=first \
-    $( [ "$EXPERT_CACHE_PER_LAYER" = "on" ] && echo "--set expert-cache-per-layer" ) \
-    --set stream-experts \
-    --set mmap-experts"
-LAUNCH_CMD="${LAUNCH_CMD}; sleep infinity"
+# Build STRATA_SET from all tuning flags (passed to entrypoint.sh which runs strata launch).
+STRATA_SET="pipeline-windows=${PIPELINE_WINDOWS} vram-reserve-mib=${VRAM_RESERVE} expert-cache=${EXPERT_CACHE} spec=${SPEC} trim-stage-weights kv=${KV} prefill=auto:${PREFILL} spec-min-p=${SPEC_MIN_P} pool-workers=${POOL_WORKERS} pool-affinity=p-cores host-core=first stream-experts mmap-experts"
+[ "$PREFILL_BORROW" = "on" ] && STRATA_SET="$STRATA_SET prefill-borrow"
+[ "$EXPERT_CACHE_PER_LAYER" = "on" ] && STRATA_SET="$STRATA_SET expert-cache-per-layer"
+[ -n "$POOL_CORES_ARG" ] && STRATA_SET="$STRATA_SET pool-cores=${POOL_CORES_ARG#--pool-cores }"
 
-podman run -d \
+# Entrypoint-based launch: the container's entrypoint.sh reads env vars and runs `strata launch`.
+# Works identically for custom (localhost/strata:latest-sycl) and official (ghcr.io/niko1221/strata:*) images.
+# Always replace any existing container named $NAME so re-running never fails on
+# "container name already in use" from a previous run.
+docker rm -f "$NAME" >/dev/null 2>&1 || true
+
+API_KEY="${API_KEY:-sk-local-123}"
+PRESET="${PRESET:-docker}"
+ACCESS="${ACCESS:-lan}"
+CONTAINER_PORT="${CONTAINER_PORT:-8080}"
+
+docker run -d \
+    --replace \
     --privileged \
     --name="$NAME" \
     "${GPU_DEVICES[@]}" \
     --user=root \
-    --publish="${HOST_PORT}:${CONTAINER_PORT}" \
+    --network host \
     --ulimit=core=0 \
     --stop-timeout=120 \
     --volume="${MODEL_DIR}:/model/:Z,U" \
     --volume="${ROOT}/Strata-data:/data/Strata-data:Z,U" \
+    --env=MODEL=IQ3_XXS \
+    --env=FAMILY=swift \
+    --env="MODEL_PATH=/model/" \
+    --env="CONTEXT=${CTX}" \
+    --env=VISION=off \
+    --env="ACCESS=${ACCESS}" \
+    --env="PORT=${CONTAINER_PORT}" \
+    --env="API_KEY=${API_KEY}" \
+    --env="PRESET=${PRESET}" \
+    --env="GPU=${GPU}" \
+    --env="PARALLEL=${PARALLEL}" \
+    --env="MTP=${MTP}" \
+    --env="DRAFTING=${DRAFTING}" \
+    --env="STRATA_SET=${STRATA_SET}" \
     --env=SYCL_CACHE_PERSISTENT=1 \
     --env='ONEAPI_DEVICE_SELECTOR=level_zero:0;level_zero:1' \
     --env=STRATA_SPIN_MAX=200000000 \
@@ -464,17 +485,12 @@ podman run -d \
     $( [ -n "$STRATA_MOE_DMA_OVERLAP" ] && echo "--env=STRATA_MOE_DMA_OVERLAP=${STRATA_MOE_DMA_OVERLAP}" ) \
     $( [ -n "$STRATA_ASYNC_RING_BUFFER" ] && echo "--env=STRATA_ASYNC_RING_BUFFER=${STRATA_ASYNC_RING_BUFFER}" ) \
     --env=STRATA_VERIFY_ALL_RESIDENT=${STRATA_VERIFY_ALL_RESIDENT:-0} \
-    --rm \
-    --entrypoint=/bin/bash \
-    "$IMAGE" \
-    -c "$LAUNCH_CMD"
+    "$IMAGE"
 
-# (The advanced async, extreme, and ultra-aggressive tuning flags are passed to the container via
-# the --env= lines above in the podman run command.)
-# Placeholder SYCL flags for future fork optimizations (not currently wired):
+# (All engine flags are passed to the container via the --env= lines above in the podman run command.
+# The 12 flags absent from the shipped 0.1.59 SYCL binary are not passed; see docs/B580_CEILING_AUDIT.md.)
+# Placeholder SYCL flags for future fork optimizations, still not wired in the binary:
 #   --env=STRATA_KVA=0 \
 #   --env=STRATA_GDN_TC=0 \
 #   --env=STRATA_PREFILL_LAYER_MAJOR=0 \
 #   --env=STRATA_PREFILL_FUSED=1 \
-#   --env=STRATA_LEND_MIRROR=1 \
-#   --env=STRATA_EXCHANGE_ROTATE=1 \

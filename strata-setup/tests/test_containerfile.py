@@ -56,11 +56,11 @@ class TestContainerfile(unittest.TestCase):
         if not rs.exists():
             return
         c = _file(rs)
-        self.assertIn("localhost/strata-old:latest", c,
-                      "run-strata-2gpu.sh must target localhost/strata-old:latest image")
+        self.assertIn("localhost/strata:latest-sycl", c,
+                      "run-strata-2gpu.sh must target the locally built strata:latest-sycl image")
         self.assertTrue(
-            "/opt/strata/terminal/bin/strata" in c or "/opt/strata/terminal/strata.py" in c,
-            "run-strata-2gpu.sh should invoke strata via /opt/strata/terminal/ path")
+            "--env=STRATA_SET=" in c or "--env=\"STRATA_SET=" in c,
+            "run-strata-2gpu.sh must pass the tuning set to the container entrypoint")
 
     def test_run_strata_2gpu_has_b580_tuning(self):
         """run-strata-2gpu.sh must carry the documented B580 tuning."""
