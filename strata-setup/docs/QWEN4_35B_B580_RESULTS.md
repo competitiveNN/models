@@ -63,6 +63,12 @@ Measured through the HTTP API (2× B580, layer split 20, ctx 8192):
 `reasoning_content`, 33 prompt tokens at 111 tok/s prefill and 52 tokens at
 **47.6 tok/s decode** (the split's bench figure is 48.68).
 
+The context window defaults to **262144 (256k)**: `--ctx 64k` / `CTX=65536`
+for less. The KV/attention state is sized from `--max-ctx`, and at 256k the
+split holds 10.15 GiB on card 0 and 9.92 GiB on card 1 (of 11.93 usable), so
+the whole window is resident on the cards. Measured there: a 10,601-token
+prompt prefilled at 338 tok/s and decoded at 52 tok/s, with a correct answer.
+
 There is **no GGUF model loader** in the SYCL port: `--model` takes a `.strata`
 build and `--ple-gguf` the PLE n-gram table. The Unsloth GGUF route (UD-IQ3_XXS
 and friends) belongs to the other engine, `strata`, in the container.

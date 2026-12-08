@@ -20,7 +20,8 @@
 #   single           --device 0             : one card. Verified: 52.8-55.4 decode / 85.7-115.5
 #                      prefill tok/s. The fastest config on this rig; 11.67 GiB of the 11.93.
 #
-# Usage: ./run-qwen4-35b-2gpu.sh [--mode split|tp|single] [--port N] [--host H] [--build] [--config-only]
+# Usage: ./run-qwen4-35b-2gpu.sh [--mode split|tp|single] [--ctx N] [--port N] [--host H] [--build] [--config-only]
+#   --ctx N       the context window in tokens (default 262144 = 256k; a k suffix works: 256k, 64k)
 #   --build        build the engine first (cmake + ninja, AOT bmg_g21; the link takes minutes)
 #   --config-only  write the run config and exit (no server)
 #
@@ -31,7 +32,7 @@
 #   TOKENIZER   where the converted tokenizer/ goes (default runs/qwen4-tokenizer/tokenizer);
 #               it is made from the model's HF tokenizer files (vocab.json, merges.txt,
 #               token_type.json, tokenizer.json) the first time, and reused after that
-#   CTX         the context window in tokens (default 8192)
+#   CTX         the context window in tokens (default 262144 = 256k)
 #   SPLIT       the layer where stage 1 starts, MODE=split (default 20 of 40 layers)
 #   DEVICE      the first card (default 0), DEVICE2 the second (default 1)
 #   PORT        the HTTP port (default 8095), HOST the bind address (default 127.0.0.1)
@@ -47,7 +48,7 @@ MODE="split"
 PORT="${PORT:-8095}"
 HOST="${HOST:-127.0.0.1}"
 API_KEY="${API_KEY:-sk-local-123}"
-CTX="${CTX:-8192}"
+CTX="${CTX:-262144}"
 SPLIT="${SPLIT:-20}"
 DEVICE="${DEVICE:-0}"
 DEVICE2="${DEVICE2:-1}"
@@ -62,6 +63,7 @@ CONFIG_ONLY=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --mode) MODE="${2:-}"; shift 2 ;;
+    --ctx) CTX="${2:-}"; shift 2 ;;
     --port) PORT="${2:-}"; shift 2 ;;
     --host) HOST="${2:-}"; shift 2 ;;
     --build) DO_BUILD=1; shift ;;
@@ -82,6 +84,10 @@ esac
 case "$CTX" in
   *[kK]) CTX=$(( ${CTX%[kK]} * 1024 )) ;;
 esac
+if ! [[ "$CTX" =~ ^[0-9]+$ ]] || [ "$CTX" -lt 8 ]; then
+  echo "ERROR: bad --ctx value '$CTX' (a number of tokens, or 256k / 64k)" >&2
+  exit 2
+fi
 
 # ---- the engine ----------------------------------------------------------------
 if [ "$DO_BUILD" = "1" ] || [ ! -x "$BIN" ]; then

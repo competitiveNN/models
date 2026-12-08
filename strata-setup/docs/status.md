@@ -29,7 +29,10 @@ MTP (`--mtp ... --spec 2`) adds 1.56× (1-GPU) / 1.69× (2-GPU split) and stays 
 The Qwen4-35B build is served over the OpenAI API by the engine's own server mode
 (`strata-q4-lite --serve`): `./run-qwen4-35b-2gpu.sh --mode split|tp|single`
 (strata-src/terminal/serve/server.py wraps the engine). Measured through HTTP on
-2× B580 (layer split 20): 47.6 tok/s decode, 111 tok/s prefill.
+2× B580 (layer split 20): 47.6 tok/s decode, 111 tok/s prefill. The context
+window is 256k by default (`--ctx 64k` for less); at 256k the KV state is
+resident on both cards (10.15 / 9.92 of 11.93 GiB) and a 10.6k-token prompt
+prefills at 338 tok/s.
 
 ## Why prefill is not the only limit
 
