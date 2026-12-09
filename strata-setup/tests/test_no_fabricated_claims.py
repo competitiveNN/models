@@ -42,7 +42,9 @@ def _tracked_files(*paths: str) -> list[Path]:
     out = subprocess.run(
         ["git", "ls-files", *paths], cwd=ROOT, text=True, capture_output=True, check=False,
     )
-    return [ROOT / p for p in out.stdout.split("\n") if p]
+    # Skip tracked-but-deleted files (an unstaged rm) so a removal in flight
+    # cannot turn this guard into a spurious failure.
+    return [ROOT / p for p in out.stdout.split("\n") if p and (ROOT / p).exists()]
 
 
 def _rel(path: Path) -> str:
