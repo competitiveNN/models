@@ -62,7 +62,7 @@ capped by `job_timeout_max` (10000).
 `STRATA_KVA`, `STRATA_PARK_ASYNC`, `STRATA_PLE_AUTO_RAM`, `STRATA_PREFILL_FUSED`,
 `STRATA_PREFILL_LAYER_MAJOR`, `STRATA_SPLIT_OVERLAP`, `STRATA_SPLIT_WAIT_MS`,
 `STRATA_VERIFY_DRAIN_TIMEOUT_MS`). 18 verified-in-binary flags remain wired in
-`run-strata-2gpu.sh`; `scripts/check_deployed_defaults.py` asserts them.
+`run-qwen4-35b-2gpu.sh`; `scripts/audit_env_flags.py` audits their source presence.
 
 ## History (corrections)
 

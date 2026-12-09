@@ -25,9 +25,10 @@ STALE_TP2_CLAIMS = (
     "TP=2 is not a selectable mode",
     "has no tensor-parallel primitives",
 )
-# Numbers claimed as "measured" in run-strata-2gpu.sh's header in 2026-11-29 but
-# present in no measurement artifact; B580 has no Level-Zero P2P, so any
-# P2P-accelerated cross-GPU claim is impossible a priori.
+# Numbers once claimed as "measured" in the retired Qwen3.8 Flash launcher's
+# header (2026-11-29) but present in no measurement artifact; B580 has no
+# Level-Zero P2P, so any P2P-accelerated cross-GPU claim is impossible a
+# priori. The launcher is gone; these literals must not re-enter anywhere.
 FABRICATED_SHELL_CLAIMS = (
     "2,145",
     "2145",
@@ -97,34 +98,36 @@ def test_docs_have_no_stale_tp2_claims(path: Path):
         assert phrase not in text, f"{_rel(path)}: stale claim '{phrase}' retained"
 
 
-def test_launch_script_has_no_forged_shell_claims():
-    """The script header may not repeat the 2026-11-29 fabricated metrics.
+@pytest.mark.parametrize("path", _tracked_files("scripts"), ids=_rel)
+def test_script_has_no_forged_shell_claims(path: Path):
+    """No script may repeat the 2026-11-29 fabricated shell metrics.
 
     B580 exposes no Level-Zero P2P, so cross-GPU speedups framed as
     P2P/ring-reduce accelerations are impossible, and ~2145 tok/s prefill /
     54.2 tok/s decode appear in no measured artifact (64k prefill ceiling is
     ~1000-1212 tok/s per docs/status.md).
     """
-    script = ROOT / "run-strata-2gpu.sh"
-    text = script.read_text()
+    src = path.read_text()
     for phrase in FABRICATED_SHELL_CLAIMS:
-        assert phrase not in text, f"run-strata-2gpu.sh: forged claim '{phrase}' retained"
+        assert phrase not in src, f"{_rel(path)}: forged shell claim '{phrase}' retained"
 
 
-def test_script_help_only_advertises_parsed_flags():
-    """Every flag in the help text must be handled by the argument parser.
+@pytest.mark.parametrize("path", _tracked_files("scripts"), ids=_rel)
+def test_shell_help_only_advertises_parsed_flags(path: Path):
+    """Every flag in a shell script's help text must be handled by its parser.
 
     A documented but unimplemented flag makes the script exit 1 for a reader
     who followed its own help output.
     """
-    script = ROOT / "run-strata-2gpu.sh"
-    text = script.read_text()
-    help_block = text.split('cat <<\'EOF\'', 1)[1].split("\nEOF", 1)[0]
-    parser_block = text.split("while [ $# -gt 0 ]", 1)[1].split("\nesac", 1)[0]
+    src = path.read_text()
+    if "cat <<'EOF'" not in src or "while [ $# -gt 0 ]" not in src:
+        pytest.skip("no help/parser block")
+    help_block = src.split("cat <<'EOF'", 1)[1].split("\nEOF", 1)[0]
+    parser_block = src.split("while [ $# -gt 0 ]", 1)[1].split("\nesac", 1)[0]
     advertised = set(re.findall(r"^\s+(--[a-z0-9-]+)", help_block, re.MULTILINE))
     # "--image-type custom|ghcr" documents an argument, not a mode-ish flag.
     advertised.discard("--image-type")
     missing = sorted(
         f for f in advertised
         if not re.search(re.escape(f) + r'(\||"|\))', parser_block))
-    assert not missing, f"help advertises unhandled flags: {missing}"
+    assert not missing, f"{_rel(path)}: help advertises unhandled flags: {missing}"

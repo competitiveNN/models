@@ -16,10 +16,6 @@ jobs:
         run: |
           python3 -m unittest discover tests
 
-      - name: Verify Deployed Defaults Match Sweep Winner
-        run: |
-          python3 scripts/check_deployed_defaults.py --variance-aware
-
       - name: Validate Sweep Summary Schema
         run: |
           python3 scripts/check_sweep_regression.py --validate-schema

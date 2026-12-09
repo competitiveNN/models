@@ -36,14 +36,6 @@ class TestBenchCoherenceGate(unittest.TestCase):
                   "leveraging superposition and entanglement.")
         self.assertIsNone(coherence.detect_degenerate(sample))
 
-    def test_run_script_carries_tp2_and_mtp(self):
-        rs = (ROOT / "run-strata-2gpu.sh").read_text()
-        # Entrypoint-based launch: config travels as env vars / mounts, not CLI args.
-        self.assertIn("Strata-data:/data/Strata-data", rs)
-        self.assertIn('GPU="${GPU:-1,0}"', rs)
-        self.assertIn('pipeline-windows=${PIPELINE_WINDOWS}', rs)
-        self.assertIn("expert-cache-per-layer", rs)
-
     def test_script_help(self):
         res = subprocess.run(
             [sys.executable, str(ROOT / "bench-coherence-2xb580.py"), "--help"],

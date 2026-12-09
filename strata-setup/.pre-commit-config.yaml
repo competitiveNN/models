@@ -21,12 +21,12 @@ repos:
         name: Run Strata coherence unit tests
         entry: python3 -m unittest tests.test_coherence tests.test_containerfile
         language: system
-        files: ^(scripts/coherence\.py|tests/test_coherence\.py|tests/test_containerfile\.py|Containerfile\.strata|\.dockerignore|run-strata-2gpu\.sh)$
+        files: ^(scripts/coherence\.py|tests/test_coherence\.py|tests/test_containerfile\.py|Containerfile\.strata|\.dockerignore|run-qwen4-35b-2gpu\.sh)$
         pass_filenames: false
 
       - id: strata-old-smoke
         name: strata-old image smoke test
         entry: ./scripts/strata-old-smoke.sh
         language: system
-        files: ^(Containerfile\.strata|strata-old-source/.*|run-strata-2gpu\.sh)$
+        files: ^(Containerfile\.strata|strata-old-source/.*|run-qwen4-35b-2gpu\.sh)$
         pass_filenames: false

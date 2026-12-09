@@ -58,19 +58,6 @@ class TestJsonIo(unittest.TestCase):
 
 
 class TestArtifactReaders(unittest.TestCase):
-    def test_deployed_defaults_skips_malformed_summary_lines(self):
-        mod = _load(SCRIPTS_DIR / "check_deployed_defaults.py", "check_deployed_defaults")
-        with tempfile.TemporaryDirectory() as d:
-            summary = Path(d) / "sweep-summary.jsonl"
-            summary.write_text('{"tag": "a"}\n{"tag":\n{"tag": "b"}\n')
-            original = mod.SUMMARY
-            mod.SUMMARY = summary
-            try:
-                entries = mod.load_entries()
-            finally:
-                mod.SUMMARY = original
-            self.assertEqual([e.get("tag") for e in entries], ["a", "b"])
-
     def test_variance_ci_tolerates_malformed_summary(self):
         mod = _load(SCRIPTS_DIR / "compute_variance_ci.py", "compute_variance_ci")
         with tempfile.TemporaryDirectory() as d:

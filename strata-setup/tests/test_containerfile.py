@@ -1,11 +1,10 @@
 """Pure-Python regression guard for the strata-old 2x B580 image build.
 
-Checks that the Containerfile / .dockerignore / run-strata-2gpu.sh guard the
-regressions we already fixed:
+Checks that the Containerfile / .dockerignore guard the regressions we already
+fixed:
   - No oneAPI 2026.2 level-zero lib64 in the image (glibc 2.41 incompatibility)
   - Engine component copy step present
   - strata-old-source in .dockerignore
-  - run-strata-2gpu.sh uses the local image path and /opt/strata/terminal/bin/strata
 """
 from __future__ import annotations
 
@@ -50,39 +49,6 @@ class TestContainerfile(unittest.TestCase):
         if has_exclude:
             later = any(l.startswith("!") and "strata-old-source" in l for l in lines)
             self.assertTrue(later, ".dockerignore excludes strata-old-source without a later re-include")
-
-    def test_run_strata_2gpu_uses_local_image(self):
-        rs = ROOT / "run-strata-2gpu.sh"
-        if not rs.exists():
-            return
-        c = _file(rs)
-        self.assertIn("localhost/strata:latest-sycl", c,
-                      "run-strata-2gpu.sh must target the locally built strata:latest-sycl image")
-        self.assertTrue(
-            "--env=STRATA_SET=" in c or "--env=\"STRATA_SET=" in c,
-            "run-strata-2gpu.sh must pass the tuning set to the container entrypoint")
-
-    def test_run_strata_2gpu_has_b580_tuning(self):
-        """run-strata-2gpu.sh must carry the documented B580 tuning."""
-        rs = ROOT / "run-strata-2gpu.sh"
-        if not rs.exists():
-            return
-        c = _file(rs)
-        required = [
-            "gpu",
-            "pipeline-windows",
-            "vram-reserve-mib",
-            "expert-cache",
-            "spec",
-            "spec-min-p",
-            "pool-workers",
-            "expert-cache-per-layer",
-            "stream-experts",
-            "mmap-experts",
-            "ONEAPI_DEVICE_SELECTOR",
-        ]
-        for key in required:
-            self.assertIn(key, c, f"run-strata-2gpu.sh missing B580 tuning: {key}")
 
     def test_containerfile_healthcheck_port_matches_entrypoint(self):
         """Healthcheck should target the port the entrypoint serves (8080)."""

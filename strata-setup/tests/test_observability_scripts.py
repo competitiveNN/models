@@ -56,15 +56,18 @@ def test_audit_env_flags_returns_report(tmp_path):
     src = tmp_path / "src"
     src.mkdir()
     (src / "a.cpp").write_text("STRATA_PREFILL_RING 1024\n")
+    (src / "inputs").mkdir()
+    (src / "inputs" / "script.sh").write_text("STRATA_PREFILL_RING=1024\n")
     r = run([
         sys.executable,
         str(SCRIPTS / "audit_env_flags.py"),
         "--output", str(out),
         "--sources", "src",
-        "--inputs", "run-strata-2gpu.sh",
+        "--inputs", str(src / "inputs" / "script.sh"),
     ], cwd=tmp_path)
-    # run-strata-2gpu.sh exists in ROOT; inputs relative to ROOT so should still work. We check report content.
-    # Since it writes to ROOT by default due to ROOT constant, use --output only.
-    # Instead, just run with explicit args and verify exit code path in ROOT context.
+    # audit_env_flags collects flags from the given inputs and audits them
+    # against the source tree; it never spawns a launcher itself.
     assert r.returncode in (0, 2)
+    data = json.loads(out.read_text())
+    assert data["summary"]["total_flags"] >= 1
 

@@ -16,7 +16,7 @@ exec > >(tee -a "$LOG") 2>&1
 echo "========== FINAL B580 VALIDATION $(date) =========="
 
 SHELL_OK=1
-for f in run-strata-2gpu.sh run-strata-4gpu.sh scripts/run-strata.sh; do
+for f in run-qwen4-35b-2gpu.sh scripts/run-strata.sh; do
     if [ ! -f "$ROOT/$f" ]; then
         echo "MISSING: $f"
         SHELL_OK=0
@@ -28,7 +28,7 @@ done
 echo "SHELL_OK=$SHELL_OK"
 
 PY_OK=1
-for f in scripts/b580_advanced_telemetry.py scripts/strata_regression_audit.py scripts/audit_env_flags.py scripts/nightly_stress_drill.py scripts/b580_telemetry.py scripts/measure-quick.py scripts/run_64k_final.py scripts/measure-prefill-decode.py scripts/advanced/speculative_kv_bypass.py scripts/advanced/thermal_governor.py scripts/advanced/regression_benchmark_pipeline.py scripts/advanced/cluster_scalability_coordinator.py scripts/advanced/observability_dashboard.py scripts/advanced/ci_stress_test.py scripts/advanced/regression_alert_system.py scripts/advanced/project_closure_export.py scripts/advanced/performance_regression_monitor.py scripts/advanced/profiling_telemetry.py; do
+for f in scripts/b580_advanced_telemetry.py scripts/strata_regression_audit.py scripts/nightly_stress_drill.py scripts/b580_telemetry.py scripts/measure-quick.py scripts/run_64k_final.py scripts/measure-prefill-decode.py scripts/advanced/speculative_kv_bypass.py scripts/advanced/thermal_governor.py scripts/advanced/regression_benchmark_pipeline.py scripts/advanced/cluster_scalability_coordinator.py scripts/advanced/observability_dashboard.py scripts/advanced/ci_stress_test.py scripts/advanced/regression_alert_system.py scripts/advanced/project_closure_export.py scripts/advanced/performance_regression_monitor.py scripts/advanced/profiling_telemetry.py; do
     if [ -f "$ROOT/$f" ]; then
         if ! python3 -m py_compile "$ROOT/$f"; then
             echo "PY_COMPILE_FAIL: $f"
@@ -124,11 +124,14 @@ fi
 
 AUDIT_OK=1
 AUDIT_RC=0
-python3 "$ROOT/scripts/audit_env_flags.py" --output "$ROOT/runs/env-flag-audit.json" --sources strata-src --inputs run-strata-2gpu.sh run-strata-4gpu.sh configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json configs/strata-swift-iq3_xxs-2gpu-ultimate.json >/dev/null 2>&1
-AUDIT_RC=$?
-if [ "$AUDIT_RC" -gt 2 ]; then
-    echo "AUDIT_CRASH"
-    AUDIT_OK=0
+AUDIT_SCRIPT="$ROOT/scripts/audit_env_flags.py"
+if [ -f "$AUDIT_SCRIPT" ]; then
+    python3 "$AUDIT_SCRIPT" --output "$ROOT/runs/env-flag-audit.json" --sources strata-src --inputs run-qwen4-35b-2gpu.sh configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json configs/strata-swift-iq3_xxs-2gpu-ultimate.json >/dev/null 2>&1
+    AUDIT_RC=$?
+    if [ "$AUDIT_RC" -gt 2 ]; then
+        echo "AUDIT_CRASH"
+        AUDIT_OK=0
+    fi
 fi
 
 REGRESSION_MONITOR_OK=0

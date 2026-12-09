@@ -70,8 +70,7 @@ def main() -> int:
         "--inputs",
         nargs="*",
         default=[
-            "run-strata-2gpu.sh",
-            "run-strata-4gpu.sh",
+            "run-qwen4-35b-2gpu.sh",
             "configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json",
             "configs/strata-swift-iq3_xxs-2gpu-ultimate.json",
             "scripts/strata_regression_audit.py",
