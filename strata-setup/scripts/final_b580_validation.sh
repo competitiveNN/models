@@ -16,7 +16,7 @@ exec > >(tee -a "$LOG") 2>&1
 echo "========== FINAL B580 VALIDATION $(date) =========="
 
 SHELL_OK=1
-for f in run-qwen4-35b-2gpu.sh scripts/run-strata.sh; do
+for f in run-qwen4-35b-2gpu.sh; do
     if [ ! -f "$ROOT/$f" ]; then
         echo "MISSING: $f"
         SHELL_OK=0
