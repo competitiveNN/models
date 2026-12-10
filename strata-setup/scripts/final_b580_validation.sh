@@ -126,7 +126,7 @@ AUDIT_OK=1
 AUDIT_RC=0
 AUDIT_SCRIPT="$ROOT/scripts/audit_env_flags.py"
 if [ -f "$AUDIT_SCRIPT" ]; then
-    python3 "$AUDIT_SCRIPT" --output "$ROOT/runs/env-flag-audit.json" --sources strata-src --inputs run-qwen4-35b-2gpu.sh configs/strata-swift-iq3_xxs-2gpu-kernel-fused-max.json configs/strata-swift-iq3_xxs-2gpu-ultimate.json >/dev/null 2>&1
+    python3 "$AUDIT_SCRIPT" --output "$ROOT/runs/env-flag-audit.json" --sources strata-src --inputs run-qwen4-35b-2gpu.sh >/dev/null 2>&1
     AUDIT_RC=$?
     if [ "$AUDIT_RC" -gt 2 ]; then
         echo "AUDIT_CRASH"

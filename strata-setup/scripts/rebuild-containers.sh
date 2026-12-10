@@ -18,7 +18,7 @@ stage() {
     --include='/build-sycl-aot/' --include='/build-sycl-aot/**' \
     --exclude='.git' --exclude='.venv' --exclude='__pycache__' --exclude='*.pyc' --exclude='*.log' \
     --exclude='build*/' --exclude='sycl/build*/' --exclude='test_build/' --exclude='pack/' --exclude='packs/' \
-    --exclude='swift-iq3_xxs-pack/' --exclude='models/' --exclude='Strata-data/' --exclude='bench/results/' \
+    --exclude='models/' --exclude='Strata-data/' --exclude='bench/results/' \
     --exclude='third_party/' \
     "$src/" "$dst/"
   rm -rf "$dst/build-sycl-aot"; mkdir -p "$dst/build-sycl-aot"
@@ -39,7 +39,7 @@ FROM localhost/strata-sycl-dev:latest
 COPY . /work/strata-src
 WORKDIR /work/strata-src
 RUN chmod +x /work/strata-src/build-sycl-aot/strata
-ENV STRATA_CONFIG=/work/strata-src/strata-swift-iq3_xxs-2gpu-clean.json STRATA_PORT=8081
+ENV STRATA_PORT=8081
 ENTRYPOINT ["/usr/bin/tini", "--", "/bin/bash"]
 CMD ["-c", "cd /work/strata-src && exec python3 sycl/serve/server_intel.py --engine strata --config ${STRATA_CONFIG} --port ${STRATA_PORT}"]
 EOF
