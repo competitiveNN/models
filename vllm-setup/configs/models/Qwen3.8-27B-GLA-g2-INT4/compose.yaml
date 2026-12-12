@@ -1,0 +1,73 @@
+services:
+  vllm:
+    image: ghcr.io/greglechin/vllm-xpu@sha256:ca166ccbb3fab58de2002f0a982eae12cc4b7d6ba81887c7e582a8a4db875a7a
+    container_name: vllm
+    restart: unless-stopped
+    network_mode: host
+    ipc: host
+    devices:
+    - /dev/dri:/dev/dri
+    ulimits:
+      memlock: -1
+    cap_add:
+    - SYS_PTRACE
+    security_opt:
+    - seccomp=unconfined
+    - label=disable
+    environment:
+      ZE_AFFINITY_MASK: '0,1'
+      CCL_ATL_TRANSPORT: ofi
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      # Only B70_WORKER_AFFINITY is read by this image; the LM_HEAD_INT8*,
+      # DRAFT_LM_HEAD_INT4, B70_CE_* and B70_MIN_KV_* knobs are no-ops here.
+      CCL_SYCL_SMALL_BUFS_HOST: '1'
+      CCL_TOPO_P2P_ACCESS: '0'
+      CCL_SYCL_P2P_LEVEL: '0'
+      CCL_ZE_CACHE_OPEN_IPC_HANDLES: '0'
+      CCL_ZE_IPC_EXCHANGE: sockets
+      CCL_ENABLE_SYCL_KERNELS: '0'
+      CCL_ALLREDUCE: ring
+      TORCH_LLM_ALLREDUCE: '1'
+      CCL_TOPO_FABRIC_VERTEX_CONNECTION_CHECK: '0'
+      SYCL_UR_USE_LEVEL_ZERO_V2: '0'
+      DISABLE_ESIMD_GDN_OUTPROJ: '1'
+      VLLM_NO_USAGE_STATS: '1'
+      FI_TCP_IFACE: lo
+      CCL_KVS_IFACE: lo
+      CCL_SYCL_ALLREDUCE_SIMPLE_THRESHOLD: '4294967296'
+      CCL_SYCL_REDUCE_SCATTER_SIMPLE_THRESHOLD: '4294967296'
+      CCL_SYCL_ALLGATHERV_SIMPLE_THRESHOLD: '4294967296'
+      CCL_SYCL_ALLTOALL_TMP_BUF: '1'
+      B70_WORKER_AFFINITY: '1'
+      NEOReadDebugKeys: '1'
+      EnableDeferBacking: '0'
+    volumes:
+    - /home/fra/data/models:/models:ro
+    - /home/fra/data/kvcache:/kvcache
+    - ./vllm/patches/edge/vllm__wna16_xpu.py:/opt/venv/lib/python3.12/site-packages/vllm/model_executor/kernels/linear/mixed_precision/xpu.py:ro
+    - ./vllm/patches/edge/vllm__multiproc_executor.py:/opt/venv/lib/python3.12/site-packages/vllm/v1/executor/multiproc_executor.py:ro
+    - ./vllm/patches/edge/vllm__xpu_worker.py:/opt/venv/lib/python3.12/site-packages/vllm/v1/worker/xpu_worker.py:ro
+    - ./vllm/patches/edge/vllm__mamba_utils.py:/opt/venv/lib/python3.12/site-packages/vllm/v1/worker/mamba_utils.py:ro
+    - ./vllm/patches/edge/vllm__qwen3_5.py:/opt/venv/lib/python3.12/site-packages/vllm/model_executor/models/qwen3_5.py:ro
+    command: /models/safetensors/Qwen3.8-27B-AWQ-INT4 --served-model-name Qwen3.8-27B --dtype float16 --host
+      127.0.0.1 --port 8000 --long-prefill-token-threshold 4096 --gpu-memory-utilization
+      0.75 --kv-cache-dtype fp8       --pipeline-parallel-size 2 --max-model-len 24576
+      --prefix-cache-retention-interval 6656 --enable-prefix-caching --mamba-cache-mode
+      align --max-num-seqs 8 --max-num-batched-tokens 2048 --block-size 64 --reasoning-parser
+      qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder --trust-remote-code
+      --enable-chunked-prefill --generation-config auto --chat-template /models/safetensors/Qwen3.8-27B-AWQ-INT4/chat_template.jinja
+      --mamba-ssm-cache-dtype float16 --kv-cache-memory=536870912 --enforce-eager
+      --compilation-config {"cudagraph_mode":"NONE"} --mm-processor-kwargs {"min_pixels":262144,"max_pixels":262144}
+      --kv-transfer-config {"kv_connector":"OffloadingConnector","kv_role":"kv_both","kv_connector_extra_config":{"spec_name":"TieringOffloadingSpec","cpu_bytes_to_use":2147483648,"secondary_tiers":[{"type":"fs","root_dir":"/kvcache"}]}}
+      --enable-per-request-metrics --enable-prompt-tokens-details --enable-force-include-usage
+    healthcheck:
+      test:
+      - CMD-SHELL
+      - python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',
+        timeout=5)"
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 10m
+    pull_policy: never
