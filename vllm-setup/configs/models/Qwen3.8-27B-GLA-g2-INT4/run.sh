@@ -1,12 +1,21 @@
 #!/usr/bin/env bash
+# Qwen3.8-27B-GLA-g2-INT4 server. Knobs: GPUMEM OFFLOAD_GB MAXLEN MAX_SEQS
+#   single-stream: defaults
+#   throughput:    MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+
+GPUMEM="${GPUMEM:-0.85}"
+OFFLOAD_GB="${OFFLOAD_GB:-1.5}"
+MAXLEN="${MAXLEN:-2048}"
+MAX_SEQS="${MAX_SEQS:-1}"
 
 # In a Toolbox the host podman needs host libs and a writable /run/user runtime dir;
 # a direct exec fails (libsubid.so.6 / read-only libpod). Run under the host user manager.
 if [ "${VLLM_IN_HOST:-0}" != "1" ] && [ -d /run/host ] && command -v systemd-run >/dev/null 2>&1; then
   exec systemd-run --user --collect --quiet --wait --pipe \
-    --setenv=VLLM_IN_HOST=1 -- "$0" "$@"
+    --setenv=VLLM_IN_HOST=1 --setenv=GPUMEM="$GPUMEM" --setenv=OFFLOAD_GB="$OFFLOAD_GB" \
+    --setenv=MAXLEN="$MAXLEN" --setenv=MAX_SEQS="$MAX_SEQS" -- "$0" "$@"
 fi
 
 IMG=ghcr.io/greglechin/vllm-xpu@sha256:ca166ccbb3fab58de2002f0a982eae12cc4b7d6ba81887c7e582a8a4db875a7a
@@ -35,9 +44,10 @@ exec /run/host/usr/bin/podman run --rm --replace --pull never \
   --host 127.0.0.1 --port 8020 \
   --trust-remote-code --dtype bfloat16 \
   --tensor-parallel-size 2 --disable-custom-all-reduce \
-  --gpu-memory-utilization 0.90 --cpu-offload-gb 1 --max-model-len 2048 \
-  --max-num-seqs 1 --max-num-batched-tokens 512 \
+  --gpu-memory-utilization "$GPUMEM" --cpu-offload-gb "$OFFLOAD_GB" --max-model-len "$MAXLEN" \
+  --max-num-seqs "$MAX_SEQS" --max-num-batched-tokens 1024 \
   --kv-cache-dtype fp8 --mamba-cache-mode align --mamba-ssm-cache-dtype float16 --no-enable-prefix-caching \
   --enforce-eager \
   --limit-mm-per-prompt '{"image":0,"video":0}' \
-  --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder
+  --reasoning-parser qwen3 --enable-auto-tool-choice --tool-call-parser qwen3_coder \
+  "$@"

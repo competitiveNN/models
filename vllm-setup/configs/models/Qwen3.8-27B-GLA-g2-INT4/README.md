@@ -258,3 +258,52 @@ Why slower / what does NOT help (all measured):
 
 Treat GLA-g2 as a **correctness/feasibility result**; keep the AWQ-INT4 folder as the production
 model. Both cannot run at once (VRAM).
+
+---
+
+## 9. Performance analysis (xmxmon, 2026-12-12)
+
+Measured with `meatposes/xmxmon` (Level Zero metric streamers; needs
+`sysctl dev.xe.observation_paranoid=0`). While decoding 1 stream:
+
+| metric | value | reading |
+|---|---|---|
+| VRAM read | ~21 GB/s | of ~456 GB/s — **not** bandwidth-bound |
+| GPU_BUSY | ~72% | |
+| XVE (vector engine) active | ~12.6% | compute units mostly idle |
+| XVE stall | ~28% | latency/sync stalls |
+| kernel dispatch overhead | ~0% | not launch-bound |
+| offload PCIe (GPU→sysmem) | ~84 MB/s | CPU offload is **cheap** here |
+
+Verdict: batch-1 decode is **latency/stall-bound**, not memory- or dispatch-bound. The
+MLA decode path is Triton-only on XPU (flashinfer needs CUDA) and one GPU sits on x4, so TP
+all-reduce serializes the pair (GPU1 downclocks to ~1.8 GHz waiting). Shrinking weights will
+not fix single-stream throughput.
+
+### Concurrency scales ~linearly (the real throughput lever)
+
+`--max-num-seqs 4`, ctx 1024, 4 concurrent streams (warm):
+
+| concurrency | aggregate |
+|---|---|
+| 1 | 2.1 tok/s |
+| 2 | 4.1 tok/s |
+| 4 | **8.1 tok/s** |
+
+Per-request speed is unchanged; batching just fills the idle compute. For throughput serving set
+`MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh`. Single-stream latency parity with AWQ-INT4
+(~18.5 tok/s, standard attention) is not reachable with MLA-on-XPU; aggregate is the axis to scale.
+
+### Launcher knobs (`run.sh`)
+
+`GPUMEM` (default 0.85), `OFFLOAD_GB` (1.5), `MAXLEN` (2048), `MAX_SEQS` (1). With desktop GPU
+apps (Stremio/Chrome) idle and more free VRAM, `GPUMEM=0.9 OFFLOAD_GB=1 ./run.sh` gives ~3.4 tok/s
+single-stream; the defaults are the robust profile that still starts under load.
+
+### Operator notes
+
+- **Startup hang / `No available shared memory broadcast block found in 60s`**: stale
+  `/dev/shm/psm_*` and `sem.loky-*` from a killed engine stall oneCCL. Remove them
+  (`podman run --rm --ipc host ... rm -f /dev/shm/psm_* /dev/shm/sem.loky-*`) before restarting.
+- **`Free memory ... less than desired GPU memory utilization`**: desktop apps took ~1 GiB;
+  lower `GPUMEM` or close them. `torch.xpu.mem_get_info` inside the image reports the true free VRAM.
