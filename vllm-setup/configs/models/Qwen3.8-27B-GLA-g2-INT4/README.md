@@ -232,32 +232,40 @@ stock Qwen3.8 in sections 1–7.
   is converted to **per-channel FP8** (`fp8_gemm_w8a16`, validated correct on B580) by
   `convert_int8_to_fp8.py`, then `fix_fp8_index.py` rebuilds the index. Re-run both if the source
   checkpoint changes.
-- **Launcher**: `run.sh` (port 8020, container `vllm-gla-real`, TP2, eager, 1 GiB CPU offload).
-  In a Toolbox it re-execs itself under `systemd-run --user`; calling host podman directly fails
-  (`libsubid.so.6` / read-only `/run/user/1000/libpod`). `--replace` makes restarts idempotent.
+- **Launcher**: `run.sh` (port 8020, container `vllm-gla-real`, TP2, eager). Defaults
+  `GPUMEM=0.85 OFFLOAD_GB=1.5 MAXLEN=2048 MAX_SEQS=1 TP=2 PP=1`; all overridable via env. In a
+  Toolbox it re-execs under `systemd-run --user` (direct host podman fails: `libsubid.so.6` /
+  read-only libpod); `--replace` makes restarts idempotent.
 
-Measured decode (1 stream, warm): **~3.4 tok/s** vs ~18–19 tok/s for the AWQ-INT4 build. First
-request after start pays a ~15 s Triton-JIT TTFT; later requests ~0.3 s.
+Measured single-stream decode (warm): **~2.7 tok/s** with the robust defaults; **~3.4 tok/s** with
+`GPUMEM=0.9 OFFLOAD_GB=1` when desktop GPU apps are idle. First request after start pays a ~15 s
+Triton-JIT TTFT; later requests ~0.3 s.
 
 Why slower / what does NOT help (all measured):
 
-| variant | decode |
+| variant | result |
 |---|---|
-| eager + `--cpu-offload-gb 1` (run.sh) | **~3.4 tok/s** |
-| eager + `--cpu-offload-gb 0.5` | ~2.2 tok/s |
-| torch.compile, no graphs, offload 2 GiB, ctx 1024 | ~2.0 tok/s |
-| CUDA graphs (cudagraph_mode full) | OOM at KV-cache check |
+| TP2, `GPUMEM=0.85 OFFLOAD_GB=1.5` (defaults) | **~2.7 tok/s** |
+| TP2, `GPUMEM=0.9 OFFLOAD_GB=1` (apps idle) | **~3.4 tok/s** |
+| torch.compile (no graphs), offload 2 GiB, ctx 1024 | ~2.0 tok/s |
+| CUDA graphs | OOM at KV-cache check |
+| **PP2** (`TP=1 PP=2`, offload 4–6 GiB) | OOM / `UR_RESULT_ERROR_DEVICE_LOST` |
+| **MTP** spec decode (k=3) | ~0.13 tok/s (unusable) |
+| **n-gram** spec decode (k=4) | `DEVICE_LOST` at startup |
 
-- Both the model (~19 GB, ~9.5 GB/GPU after TP2) and the 10.3 GB free VRAM put us at the memory
-  wall: torch.compile's buffers leave no room for a single KV block at ctx 2048, and CUDA-graph
-  capture OOMs outright. Compile only starts by offloading 2 GiB, which costs more than it saves.
-- The 8-bit `group_1` raises per-token bandwidth vs the pure-4-bit AWQ build; the MLA decode path
-  is Triton-only on XPU (no flashinfer), and one GPU is on a x4 link, so TP all-reduce is slow.
-- **MTP** head exists in the checkpoint (`mtp_num_hidden_layers: 1`) but is untested here and the
-  KV headroom is too tight to make it worthwhile; treat as unusable on this hardware for now.
+- Memory wall: the model is ~19 GB (~9.5 GB/GPU at TP2) against ~10.3 GB free, so compile buffers
+  and graph capture cannot coexist with a KV block. Offload is cheap here (~84 MB/s PCIe).
+- **Pipeline parallel** (the AWQ launcher's choice) does not fit the MLA build: with PP2 the
+  embedding and `lm_head` (2.4 GB each) are no longer sharded and the offloader cannot move them,
+  so the second stage OOMs; retrying lower util / higher offload gives `DEVICE_LOST`.
+- **Speculative decoding** is not viable: MTP runs at ~0.13 tok/s; n-gram trips a device-lost on
+  the multi-row verify path. The MLA verify kernel (`qrows>1`) is unusable on this stack.
+- The AWQ build's ~18.5 tok/s is **not a like-for-like comparison**: it is a different
+  architecture (standard GQA attention, not MLA) and runs PP2 with no per-layer TP all-reduce.
+  GLA's remaining gap is the MLA-on-XPU decode path, not a config mistake.
 
-Treat GLA-g2 as a **correctness/feasibility result**; keep the AWQ-INT4 folder as the production
-model. Both cannot run at once (VRAM).
+Treat GLA-g2 as a **correctness result with linear concurrency scaling**; keep the AWQ-INT4
+folder as the single-stream production model. Both cannot run at once (VRAM).
 
 ---
 
@@ -275,10 +283,11 @@ Measured with `meatposes/xmxmon` (Level Zero metric streamers; needs
 | kernel dispatch overhead | ~0% | not launch-bound |
 | offload PCIe (GPU→sysmem) | ~84 MB/s | CPU offload is **cheap** here |
 
-Verdict: batch-1 decode is **latency/stall-bound**, not memory- or dispatch-bound. The
-MLA decode path is Triton-only on XPU (flashinfer needs CUDA) and one GPU sits on x4, so TP
-all-reduce serializes the pair (GPU1 downclocks to ~1.8 GHz waiting). Shrinking weights will
-not fix single-stream throughput.
+Verdict: batch-1 decode is **operand-prep bound**, not bandwidth- or dispatch-bound.
+`VectorEngineProfile`: XMX is used (BF16) but **prep work / XMX ≈ 7.7×** (dense-matmul floor
+0.03) and XVE_ACTIVE ≈ 1.2% — the W4/FP8 dequant, not the matmul, dominates. The MLA decode path
+is Triton-only on XPU (flashinfer needs CUDA) and one GPU sits on x4, so TP all-reduce serializes
+the pair. Shrinking weights does not help; amortizing dequant across more tokens (batching) does.
 
 ### Concurrency scales ~linearly (the real throughput lever)
 
@@ -290,15 +299,16 @@ not fix single-stream throughput.
 | 2 | 4.1 tok/s |
 | 4 | **8.1 tok/s** |
 
-Per-request speed is unchanged; batching just fills the idle compute. For throughput serving set
-`MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh`. Single-stream latency parity with AWQ-INT4
-(~18.5 tok/s, standard attention) is not reachable with MLA-on-XPU; aggregate is the axis to scale.
+Per-request speed is unchanged; batching amortizes the dequant across tokens. Throughput mode:
+`MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh`. Single-stream parity with the AWQ build is not
+reachable because AWQ is a different, non-MLA architecture run with PP2; aggregate is the axis to
+scale for this model.
 
 ### Launcher knobs (`run.sh`)
 
-`GPUMEM` (default 0.85), `OFFLOAD_GB` (1.5), `MAXLEN` (2048), `MAX_SEQS` (1). With desktop GPU
-apps (Stremio/Chrome) idle and more free VRAM, `GPUMEM=0.9 OFFLOAD_GB=1 ./run.sh` gives ~3.4 tok/s
-single-stream; the defaults are the robust profile that still starts under load.
+`GPUMEM` (0.85), `OFFLOAD_GB` (1.5), `MAXLEN` (2048), `MAX_SEQS` (1), `TP` (2), `PP` (1). The
+defaults are the robust profile (~2.7 tok/s) that starts even when desktop GPU apps hold ~1 GiB.
+With those idle, `GPUMEM=0.9 OFFLOAD_GB=1 ./run.sh` reaches ~3.4 tok/s.
 
 ### Operator notes
 
