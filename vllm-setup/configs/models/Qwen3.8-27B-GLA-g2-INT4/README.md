@@ -233,7 +233,8 @@ stock Qwen3.8 in sections 1–7.
   `convert_int8_to_fp8.py`, then `fix_fp8_index.py` rebuilds the index. Re-run both if the source
   checkpoint changes.
 - **Launcher**: `run.sh` (port 8020, container `vllm-gla-real`, TP2, eager). Defaults
-  `GPUMEM=0.85 OFFLOAD_GB=1.5 MAXLEN=2048 MAX_SEQS=1 TP=2 PP=1`; all overridable via env. In a
+  `GPUMEM=0.85 OFFLOAD_GB=1.5 MAXLEN=2048 MAX_SEQS=1 TP=2 PP=1 DTYPE=bfloat16`; all overridable
+  via env. In a
   Toolbox it re-execs under `systemd-run --user` (direct host podman fails: `libsubid.so.6` /
   read-only libpod); `--replace` makes restarts idempotent.
 
@@ -245,19 +246,20 @@ Why slower / what does NOT help (all measured):
 
 | variant | result |
 |---|---|
-| TP2, `GPUMEM=0.85 OFFLOAD_GB=1.5` (defaults) | **~2.7 tok/s** |
-| TP2, `GPUMEM=0.9 OFFLOAD_GB=1` (apps idle) | **~3.4 tok/s** |
+| TP2, bf16 (defaults) | **~2.9 tok/s** |
+| TP2, fp16 (`DTYPE=float16`) | ~3.0 tok/s |
+| TP2, `GPUMEM=0.9 OFFLOAD_GB=1` (apps idle) | ~3.4 tok/s |
 | torch.compile (no graphs), offload 2 GiB, ctx 1024 | ~2.0 tok/s |
 | CUDA graphs | OOM at KV-cache check |
-| **PP2** (`TP=1 PP=2`, offload 4–6 GiB) | OOM / `UR_RESULT_ERROR_DEVICE_LOST` |
+| **PP2** (`TP=1 PP=2`, offload 6 GiB, ctx 512) | starts; **0.63 tok/s** single-stream |
 | **MTP** spec decode (k=3) | ~0.13 tok/s (unusable) |
 | **n-gram** spec decode (k=4) | `DEVICE_LOST` at startup |
 
 - Memory wall: the model is ~19 GB (~9.5 GB/GPU at TP2) against ~10.3 GB free, so compile buffers
   and graph capture cannot coexist with a KV block. Offload is cheap here (~84 MB/s PCIe).
-- **Pipeline parallel** (the AWQ launcher's choice) does not fit the MLA build: with PP2 the
-  embedding and `lm_head` (2.4 GB each) are no longer sharded and the offloader cannot move them,
-  so the second stage OOMs; retrying lower util / higher offload gives `DEVICE_LOST`.
+- **Pipeline parallel** now starts (PP0 4.3 / PP1 7.3 GiB with 6 GiB offload) but is slower
+  single-stream (0.63 tok/s): stages run sequentially with a per-token handoff (pipeline bubble),
+  and the embedding/`lm_head` are unsharded so it needs 6 GiB offload. Throughput-only mode.
 - **Speculative decoding** is not viable: MTP runs at ~0.13 tok/s; n-gram trips a device-lost on
   the multi-row verify path. The MLA verify kernel (`qrows>1`) is unusable on this stack.
 - The AWQ build's ~18.5 tok/s is **not a like-for-like comparison**: it is a different
@@ -303,6 +305,10 @@ Per-request speed is unchanged; batching amortizes the dequant across tokens. Th
 `MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh`. Single-stream parity with the AWQ build is not
 reachable because AWQ is a different, non-MLA architecture run with PP2; aggregate is the axis to
 scale for this model.
+
+Correctness evidence: `VERIFICATION.md` (INT8→FP8 error bounds PASS; XPU decode numerics PASS for
+ranks 256/768/1792 via `plugin/tests/test_decode_numerics.py`, after fixing the `_small_smem`
+CUDA-only two-pass check to handle XPU).
 
 ### Launcher knobs (`run.sh`)
 

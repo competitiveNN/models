@@ -63,7 +63,7 @@ def run_kernel(q, kv, block_table, seq_lens, rank, splits, bh=None, bn=None, war
 
 
 def case(rank, n_heads, ctx=900, B=2, splits=8):
-    dev = torch.device("cuda:0")
+    dev = torch.device(os.environ.get("QWEN_MLA_TEST_DEVICE", "cuda:0" if torch.cuda.is_available() else "xpu:0"))
     torch.manual_seed(rank + n_heads)
     entry = rank + PACKED_ROPE + n_heads
     ppq = (ctx + PAGE - 1) // PAGE

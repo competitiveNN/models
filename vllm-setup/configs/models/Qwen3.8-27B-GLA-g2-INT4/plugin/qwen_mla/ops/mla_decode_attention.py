@@ -768,6 +768,12 @@ _SMALL_SMEM = {}
 
 
 def _small_smem(device) -> bool:
+    kind = device.type if device is not None else "cuda"
+    if kind == "xpu":
+        # Xe SLM per workgroup is <=128 KiB; wide-latent MLA must take the two-pass path.
+        return True
+    if kind == "cpu":
+        return True
     i = device.index if device.index is not None else torch.cuda.current_device()
     if i not in _SMALL_SMEM:
         p = torch.cuda.get_device_properties(i)

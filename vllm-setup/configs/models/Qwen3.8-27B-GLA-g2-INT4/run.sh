@@ -11,12 +11,13 @@ MAXLEN="${MAXLEN:-2048}"
 MAX_SEQS="${MAX_SEQS:-1}"
 TP="${TP:-2}"
 PP="${PP:-1}"
+DTYPE="${DTYPE:-bfloat16}"
 
 # In a Toolbox the host podman needs host libs and a writable /run/user runtime dir;
 # a direct exec fails (libsubid.so.6 / read-only libpod). Run under the host user manager.
 if [ "${VLLM_IN_HOST:-0}" != "1" ] && [ -d /run/host ] && command -v systemd-run >/dev/null 2>&1; then
   exec systemd-run --user --collect --quiet --wait --pipe \
-    --setenv=VLLM_IN_HOST=1 --setenv=GPUMEM="$GPUMEM" --setenv=OFFLOAD_GB="$OFFLOAD_GB" --setenv=TP="$TP" --setenv=PP="$PP" \
+    --setenv=VLLM_IN_HOST=1 --setenv=GPUMEM="$GPUMEM" --setenv=OFFLOAD_GB="$OFFLOAD_GB" --setenv=TP="$TP" --setenv=PP="$PP" --setenv=DTYPE="$DTYPE" \
     --setenv=MAXLEN="$MAXLEN" --setenv=MAX_SEQS="$MAX_SEQS" -- "$0" "$@"
 fi
 
@@ -44,7 +45,7 @@ exec /run/host/usr/bin/podman run --rm --replace --pull never \
   /models/safetensors/Qwen3.8-27B-GLA-g2-INT4-XPU \
   --served-model-name Qwen3.8-GLA \
   --host 127.0.0.1 --port 8020 \
-  --trust-remote-code --dtype bfloat16 \
+  --trust-remote-code --dtype "$DTYPE" \
   --tensor-parallel-size "$TP" --pipeline-parallel-size "$PP" --disable-custom-all-reduce \
   --gpu-memory-utilization "$GPUMEM" --cpu-offload-gb "$OFFLOAD_GB" --max-model-len "$MAXLEN" \
   --max-num-seqs "$MAX_SEQS" --max-num-batched-tokens 1024 \

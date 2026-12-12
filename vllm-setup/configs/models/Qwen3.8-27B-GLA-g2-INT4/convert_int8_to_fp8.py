@@ -48,7 +48,56 @@ def convert(base: str, tensors: dict, aux: dict) -> None:
     tensors[base + ".weight_scale"] = s
 
 
+def verify() -> int:
+    """Recompute both dequantizations and assert FP8 error bounds.
+
+    Compares the original int8 (uint8b128) dequant against the converted FP8
+    dequant for every group_1 tensor and fails if accuracy degrades.
+    """
+    cfg = json.loads((DST / "config.json").read_text())
+    idx = json.loads((SRC / "model.safetensors.index.json").read_text())
+    wm = idx["weight_map"]
+    wmd = json.loads((DST / "model.safetensors.index.json").read_text())["weight_map"]
+    pats = [re.compile(p.removeprefix("re:")) for p in cfg["quantization_config"]
+            ["config_groups"]["group_1"]["targets"]]
+    bases = sorted({k.rsplit(".", 1)[0] for k in wm if k.endswith(".weight_packed")
+                    and any(p.fullmatch(k.rsplit(".", 1)[0]) for p in pats)})
+    worst_cos, worst_rel, n = 1.0, 0.0, 0
+    for base in bases:
+        with safe_open(SRC / wm[base + ".weight_packed"], framework="pt", device="cpu") as f:
+            packed = f.get_tensor(base + ".weight_packed")
+        with safe_open(SRC / wm[base + ".weight_scale"], framework="pt", device="cpu") as f:
+            s_old = f.get_tensor(base + ".weight_scale").float()
+        with safe_open(DST / wmd[base + ".weight"], framework="pt", device="cpu") as f:
+            w_new = f.get_tensor(base + ".weight")
+        with safe_open(DST / wmd[base + ".weight_scale"], framework="pt", device="cpu") as f:
+            s_new = f.get_tensor(base + ".weight_scale").float()
+        shape = None
+        if base + ".weight_shape" in wm:
+            with safe_open(SRC / wm[base + ".weight_shape"], framework="pt", device="cpu") as f:
+                shape = f.get_tensor(base + ".weight_shape")
+        ref = unpack_int8(packed).float() * s_old.repeat_interleave(128, dim=1)
+        got = w_new.float() * s_new
+        if shape is not None:
+            out_f, in_f = (int(x) for x in shape.tolist())
+            ref, got = ref[:out_f, :in_f], got[:out_f, :in_f]
+        cos = torch.nn.functional.cosine_similarity(
+            ref.flatten(), got.flatten(), dim=0).item()
+        rel = ((got - ref).abs() / (ref.abs() + 1e-6)).median().item()
+        worst_cos, worst_rel = min(worst_cos, cos), max(worst_rel, rel)
+        n += 1
+        if cos < 0.999 or rel > 0.05:
+            print(f"FAIL {base}: cos={cos:.6f} median_rel={rel:.4f}")
+            return 1
+    print(f"PASS verify: {n} tensors, worst cos={worst_cos:.6f}, "
+          f"worst median rel={worst_rel:.4f} (bounds cos>=0.999, rel<=0.05)")
+    return 0
+
+
 def main():
+    import sys
+    if "--verify" in sys.argv:
+        raise SystemExit(verify())
     cfg = json.loads((SRC / "config.json").read_text())
     idx = json.loads((SRC / "model.safetensors.index.json").read_text())
     wm = idx["weight_map"]
