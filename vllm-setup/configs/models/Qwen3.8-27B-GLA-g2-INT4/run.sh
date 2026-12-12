@@ -1,8 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
+
+# In a Toolbox the host podman needs host libs and a writable /run/user runtime dir;
+# a direct exec fails (libsubid.so.6 / read-only libpod). Run under the host user manager.
+if [ "${VLLM_IN_HOST:-0}" != "1" ] && [ -d /run/host ] && command -v systemd-run >/dev/null 2>&1; then
+  exec systemd-run --user --collect --quiet --wait --pipe \
+    --setenv=VLLM_IN_HOST=1 -- "$0" "$@"
+fi
+
 IMG=ghcr.io/greglechin/vllm-xpu@sha256:ca166ccbb3fab58de2002f0a982eae12cc4b7d6ba81887c7e582a8a4db875a7a
-exec /run/host/usr/bin/podman run --rm --pull never \
+exec /run/host/usr/bin/podman run --rm --replace --pull never \
   --name vllm-gla-real --network host --ipc host \
   --device /dev/dri \
   --security-opt seccomp=unconfined --security-opt label=disable \

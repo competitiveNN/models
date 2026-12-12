@@ -233,6 +233,8 @@ stock Qwen3.8 in sections 1–7.
   `convert_int8_to_fp8.py`, then `fix_fp8_index.py` rebuilds the index. Re-run both if the source
   checkpoint changes.
 - **Launcher**: `run.sh` (port 8020, container `vllm-gla-real`, TP2, eager, 1 GiB CPU offload).
+  In a Toolbox it re-execs itself under `systemd-run --user`; calling host podman directly fails
+  (`libsubid.so.6` / read-only `/run/user/1000/libpod`). `--replace` makes restarts idempotent.
 
 Measured decode (1 stream, warm): **~3.4 tok/s** vs ~18–19 tok/s for the AWQ-INT4 build. First
 request after start pays a ~15 s Triton-JIT TTFT; later requests ~0.3 s.
