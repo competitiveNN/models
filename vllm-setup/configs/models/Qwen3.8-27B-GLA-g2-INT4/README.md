@@ -310,6 +310,10 @@ Correctness evidence: `VERIFICATION.md` (INT8→FP8 error bounds PASS; XPU decod
 ranks 256/768/1792 via `plugin/tests/test_decode_numerics.py`, after fixing the `_small_smem`
 CUDA-only two-pass check to handle XPU).
 
+Every unresolved shortfall (single-stream parity, MTP, n-gram, compile/graphs, PP2) is
+tabulated as an irreducible B580/XPU-MLA limit, with citations, in `VERIFICATION.md`
+"Irreducible limits" table.
+
 ### Launcher knobs (`run.sh`)
 
 `GPUMEM` (0.85), `OFFLOAD_GB` (1.5), `MAXLEN` (2048), `MAX_SEQS` (1), `TP` (2), `PP` (1). The
