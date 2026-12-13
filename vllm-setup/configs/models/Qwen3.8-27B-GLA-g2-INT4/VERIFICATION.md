@@ -52,3 +52,20 @@ XPU and exercised by the passing `test_two_pass_1792` run above.
   symmetric int4 + int8 activations.
 - Reaching ~18 tok/s single-stream therefore needs a new int4-DPAS GEMV kernel (SYCL/oneDNN
   upstream), not a config or Python patch. This is the remaining, out-of-scope work.
+
+## Triton int4 GEMV attempt (2026-12-13)
+Implemented in `triton_int4_gemv_bench.py` (packed int4 [N,K/8], per-group scale/zp,
+dequant-FMA). vs native `int4_gemm_w4a16`, warm, error vs reference ~3e-4:
+```
+K5120 N5120:  triton 0.070ms  native 0.033ms  (0.47x)
+K5120 N17408: triton 0.201ms  native 0.179ms  (0.89x)
+```
+`xmxmon` during the Triton kernel: `XMX_INT4/INT8/FP16/BF16 = 0` ("XMX NOT used — pure
+vector/ALU"), `XVE_ACTIVE 69%`. Triton-on-XPU emits no DPAS for this GEMV, so it is ALU-bound
+and slower; there is no Triton path to int4 DPAS. Parity needs a native int4-DPAS kernel
+(oneDNN/SYCL), not Triton.
+
+## AWQ baseline attempt (2026-12-13)
+PP2 hangs at "Loading checkpoint shards: 0%"; TP2 (`_tp2.sh`, same CCL env) hangs at oneCCL init
+("could not get local_idx/count ... trying ATL"). The ~18.5 tok/s target is therefore unverified
+on this box; both parallel modes fail to start here.
