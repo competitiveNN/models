@@ -60,3 +60,9 @@ sycl GDN, MLA warps/stages, ALIGN_FREE/GDN_META_CACHE, materialized arch, compil
 ## dtype at zero offload
 fp16 (`DTYPE=float16`), GPUMEM=0.92/OFFLOAD=0: **2.18 tok/s** — far slower than bf16 (**12.8**); the
 int4/fp8 XPU kernels are bf16-optimized. bf16 is required; this is the fastest measured config.
+
+## Split-K floor attempt (zero offload, 2026-12-13)
+Added `QWEN_MLA_MIN_SPLITS` (raise decode split-K floor, matching the reserve) in `mla_impl.py`,
+tested at 16 (warm, 96 tok): **12.98 tok/s vs 12.8 baseline** — within noise. At short context the
+GLA decode is projection/ALU-bound, not KV-scan-bound, so extra split-K parallelism does not help.
+Reverted (no-op by default). Not a lever; the 22 ms is per-layer projection/ALU work.
