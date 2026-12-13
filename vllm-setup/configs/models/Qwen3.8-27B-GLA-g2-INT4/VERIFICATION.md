@@ -44,3 +44,15 @@ attention kernel would have to be written (not available via Triton).
   but decode is unchanged (12.3-13.1). Triton int4 GEMV, bf16 KV, and attention knobs likewise no
   gain. The residual 1.4x is the GLA (grouped latent attention) Triton decode itself; closing it
   needs a hand-written faster attention kernel (Intel's SYCL/oneDNN kernels are already at parity).
+
+## Irreducible limits (B580 / XPU, GLA = Grouped Latent Attention)
+| # | Item | Measured | Concrete evidence / blocker |
+|---|---|---|---|
+| 1 | Single-stream parity (AWQ 17.96) | GLA **12.8** | GLA decode is the plugin's Triton kernel. The SYCL `_xpu_C.gdn_attention` op **is present** and `--gdn-prefill-backend sycl` resolves, but decode is unchanged (12.3-13.1 = no gain). Materialized GLA (would use vLLM FlashAttention) is **incompatible** (expects `in_proj_baa`, checkpoint has `in_proj_ba`). torch.compile **OOMs** (buffers > KV headroom). Triton emits **no DPAS** (`XMX_INT4/INT8/BF16=0`, xmxmon). Closing the 1.4x needs a hand-written kernel that beats Intel's already-present SYCL/oneDNN kernels. |
+| 2 | MTP spec decode | 0.13 tok/s | `qrows>1` draft rows dominate the dequant-bound forward; plugin MTP tuned for CUDA. |
+| 3 | n-gram spec decode | `DEVICE_LOST` | speculative first-forward faults Level-Zero; not recoverable in-process. |
+| 4 | CUDA graphs / compile | OOM | ~9.2 GiB weights leave <1.2 GiB; graph pool / compile buffers cannot coexist with KV. |
+| 5 | PP2 pipeline parallel | 0.63 tok/s single | stages sequential (pipeline bubble); embed/lm_head unsharded force 6 GiB offload. |
+
+Kernel-path attempts were measured at the **zero-offload 12.8 tok/s** config (not masked by offload):
+sycl GDN, MLA warps/stages, ALIGN_FREE/GDN_META_CACHE, materialized arch, compile — none improve.
