@@ -116,3 +116,16 @@ split-K, fused epilogue. Separate kernels for prefill and multi-row (`qrows>1`) 
 1. Profile the 16-vs-48 layer split at zero offload to confirm the 22 ms.
 2. Triton split-K/tile tuning of `_decode_grouped_att_m_fwd` (fuse rms+rope+dequant), per rank.
 3. If Triton plateaus → SYCL/DPC++ DPAS GLA-decode kernel via `vllm_xpu_kernels`, env-selected.
+
+### SYCL build path (verified)
+The image ships oneAPI DPC++ (`/opt/intel/oneapi/compiler/2026.1/bin/icpx`, `dpcpp`), `sycl/sycl.hpp`,
+and `libsycl.so`. A minimal `-fsycl` kernel compiled and ran on the B580 (device name + correct
+output). Build/run recipe inside the vllm image:
+```
+export PATH=/opt/intel/oneapi/compiler/2026.1/bin:$PATH
+export LD_LIBRARY_PATH=/opt/intel/oneapi/compiler/2026.1/lib:$LD_LIBRARY_PATH
+icpx -fsycl -O2 -o /tmp/k kernel.cpp        # run with --device /dev/dri
+```
+So phase 3 is buildable here; the remaining work is the kernel itself (absorbed GLA decode: q·k with
+per-head rms + partial rope + grouped-latent slots + fp8-KV dequant → softmax → p·v), validated
+against `test_decode_numerics.py` and benchmarked vs the Triton decode.
