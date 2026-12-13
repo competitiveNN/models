@@ -324,11 +324,16 @@ tabulated as an irreducible B580/XPU-GLA limit, with citations, in `VERIFICATION
 
 ### Launcher knobs (`run.sh`)
 
-`GPUMEM` (0.85), `OFFLOAD_GB` (1.5), `MAXLEN` (2048), `MAX_SEQS` (1), `TP` (2), `PP` (1). The
-defaults are the robust profile (~2.7 tok/s) that starts even when desktop GPU apps hold ~1 GiB.
-With those idle, `GPUMEM=0.9 OFFLOAD_GB=1 ./run.sh` reaches ~3.4 tok/s.
+`GPUMEM` (0.92), `OFFLOAD_GB` (0), `MAXLEN` (1024), `MAX_SEQS` (1), `TP` (2), `PP` (1), `DTYPE`
+(bfloat16). Zero offload + `group_1` int4 fits at ~9.2 GiB/GPU and reaches ~12.8 tok/s. If other
+GPU apps hold VRAM, lower `GPUMEM` (e.g. 0.88) or set `OFFLOAD_GB` > 0.
 
 ### Operator notes
+
+- The server adopts the model's `generation_config.json` sampling defaults (temperature 1.0,
+  top_k 20, top_p 0.95) unless clients pass their own; add `--generation-config vllm` to use
+  vLLM defaults instead. `double free or corruption` appears only when an engine is force-killed
+  mid-init (e.g. a failed startup), not in a healthy run.
 
 - **Startup hang / `No available shared memory broadcast block found in 60s`**: stale
   `/dev/shm/psm_*` and `sem.loky-*` from a killed engine stall oneCCL. Remove them
