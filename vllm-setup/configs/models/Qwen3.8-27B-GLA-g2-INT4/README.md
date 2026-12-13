@@ -238,7 +238,7 @@ stock Qwen3.8 in sections 1–7.
   Toolbox it re-execs under `systemd-run --user` (direct host podman fails: `libsubid.so.6` /
   read-only libpod); `--replace` makes restarts idempotent.
 
-Measured single-stream decode (warm): **~12.3 tok/s** with zero offload. `group_1` was converted
+Measured single-stream decode (warm): **~12.8 tok/s** (12.3-13.1 across runs) with zero offload. `group_1` was converted
 FP8->int4 (gs32) to save ~0.85 GiB/GPU so the 21.3 GiB model fits in 2x12 GiB (9.22 GiB/GPU).
 CPU offload over the x4 link had been the dominant cost: 1.5 GiB -> 2.99, 0.4 GiB -> 6.8,
 0 offload -> 12.3 tok/s (4.1x). Quality checked: Tokyo / 391 / 4 all correct.
@@ -247,7 +247,7 @@ Why slower / what does NOT help (all measured):
 
 | variant | result |
 |---|---|
-| TP2, zero-offload defaults (group_1 int4), ctx 1024 | **~12.3 tok/s** |
+| TP2, zero-offload defaults (group_1 int4), ctx 1024 | **~12.8 tok/s** |
 | TP2, `OFFLOAD_GB=0.4` (FP8 group_1), ctx 1024 | ~6.8 tok/s |
 | TP2, `OFFLOAD_GB=1.5` (original) | ~2.99 tok/s |
 | torch.compile (no graphs), offload 2 GiB, ctx 1024 | ~2.0 tok/s |

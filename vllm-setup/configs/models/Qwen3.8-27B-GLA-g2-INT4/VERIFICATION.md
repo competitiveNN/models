@@ -10,7 +10,7 @@
 | model | tok/s |
 |---|---|
 | **AWQ-INT4 TP2** | **17.96** (repro: `_awqtp.sh`) |
-| GLA-g2 TP2 (final: zero offload, group_1 int4) | **12.32** |
+| GLA-g2 TP2 (final: zero offload, group_1 int4) | **~12.8** (12.3-13.1) |
 | GLA-g2 (offload 0.4 GiB) | 6.78 |
 | GLA-g2 (offload 1.5 GiB, original) | 2.99 |
 
@@ -24,8 +24,12 @@ offload** (util 0.92, ctx 1024, KV 12855 tokens). `lm_head` FP8 was attempted an
 (`ParallelLMHead` has no quantized params). Remaining 12.32 vs 17.96 (1.46x) is MLA/attention
 overhead vs AWQ's standard attention; the offload/quantisation path is now exhausted.
 
-## Measured non-factors
-- GDN backend sycl vs triton, plugin `ALIGN_FREE`/`GDN_META_CACHE`, MLA tuning knobs: all 2.99
-  at offload 1.5 (i.e. not the bottleneck).
+## Attention knobs re-tested at ZERO offload (2026-12-13)
+Previously masked by offload; re-ran at the final 12.8 tok/s config. Combined
+`--gdn-prefill-backend sycl` + `QWEN_MLA_NUM_WARPS=8` + `QWEN_MLA_NUM_STAGES=2` +
+`QWEN_MLA_ALIGN_FREE=1` + `QWEN_MLA_GDN_META_CACHE=1` = **12.3-13.1 tok/s** (vs 12.78 baseline) —
+no gain. Triton emits no DPAS (`XMX_INT4/INT8/BF16=0`). So no config-level knob closes the
+remaining 1.4x; it is the MLA/GDN kernel implementation vs AWQ's FlashAttention, and a DPAS
+attention kernel would have to be written (not available via Triton).
 - Triton int4 GEMV (`triton_int4_gemv_bench.py`): 0.47-0.89x of native, `XMX_INT4/INT8/BF16=0`.
 - MTP 0.13 tok/s; n-gram DEVICE_LOST; CUDA graphs OOM; PP2 0.63 tok/s (throughput-only).
