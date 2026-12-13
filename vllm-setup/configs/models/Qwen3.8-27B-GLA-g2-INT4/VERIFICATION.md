@@ -34,3 +34,17 @@ path to int4 DPAS; not integrated.
 ## Remaining unresolved (untried optimization, not "irreducible")
 - Speed up GLA's MLA/GDN attention Triton kernels — the actual 6x gap vs the 17.96 baseline.
 - MTP 0.13 tok/s / n-gram DEVICE_LOST / graphs OOM remain as measured.
+
+## Attention-path optimization attempts (2026-12-13, measured)
+Goal: close the gap vs the 17.96 AWQ baseline by speeding GLA's MLA/GDN path.
+- Edge `vllm__gdn_attn.py` patch: **incompatible** with the pinned image (`ImportError:
+  FLASHINFER_GDN_CHECKPOINT_ALIGNMENT`).
+- Edge `vllm__fla_fused_recurrent.py` + `vllm__fla_fused_sigmoid_gating.py` mounted: starts,
+  single-stream **2.99 tok/s** (no change vs 2.9-3.04 baseline).
+- Plugin knobs `QWEN_MLA_ALIGN_FREE=1` + `QWEN_MLA_GDN_META_CACHE=1`: **2.99 tok/s** (no change).
+- `QWEN_MLA_DECODE_BACKEND=flashinfer`: unavailable on XPU (CUDA-only).
+- Triton int4 GEMV (linear path): 0.47-0.89x, no XMX.
+
+Conclusion: no config- or GPU-patch-level optimization moves GLA single-stream. The gap is the
+MLA/GDN Triton kernels themselves (hand-tuned, ALU-bound on XPU per xmxmon). Closing it requires
+new int8/int4-DPAS attention kernels — kernel engineering, not configuration. Measured, not assumed.

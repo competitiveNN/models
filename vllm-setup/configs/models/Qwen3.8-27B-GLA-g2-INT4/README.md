@@ -263,7 +263,9 @@ Why slower / what does NOT help (all measured):
 - **Speculative decoding** is not viable: MTP runs at ~0.13 tok/s; n-gram trips a device-lost on
   the multi-row verify path. The MLA verify kernel (`qrows>1`) is unusable on this stack.
 - **Verified AWQ baseline**: AWQ-INT4 at TP2 measures **17.96 tok/s** on this box (foreground
-  launcher; the `run.sh` `-d` + systemd-collect teardown was the earlier hang). GLA uses the
+  launcher; the `run.sh` `-d` + systemd-collect teardown was the earlier hang). Attention-path patches (edge fla) and plugin knobs
+  (`ALIGN_FREE`, `GDN_META_CACHE`) were measured and give no change (2.99 tok/s); see
+  `VERIFICATION.md`. GLA uses the
   **same** `XPUwNa16` int4 kernel, so the ~6x gap is the MLA/GDN attention path (Triton) + FP8
   `group_1`, not the quant kernel.
 
