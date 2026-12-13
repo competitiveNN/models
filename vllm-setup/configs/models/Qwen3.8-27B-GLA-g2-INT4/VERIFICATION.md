@@ -21,7 +21,7 @@ CPU offload over the x4 PCIe link was the dominant cost; the model (~21.3 GiB) d
 2x12 GiB. **Converted `group_1` (attention projections) FP8 -> pack-quantized int4 gs32** —
 `convert_group1_int4.py`, saves ~0.85 GiB/GPU — so weights now load at **9.22 GiB/GPU with zero
 offload** (util 0.92, ctx 1024, KV 12855 tokens). `lm_head` FP8 was attempted and is **unsupported**
-(`ParallelLMHead` has no quantized params). Remaining 12.32 vs 17.96 (1.46x) is MLA/attention
+(`ParallelLMHead` has no quantized params). Remaining 12.32 vs 17.96 (1.46x) is GLA/attention
 overhead vs AWQ's standard attention; the offload/quantisation path is now exhausted.
 
 ## Attention knobs re-tested at ZERO offload (2026-12-13)
@@ -29,7 +29,7 @@ Previously masked by offload; re-ran at the final 12.8 tok/s config. Combined
 `--gdn-prefill-backend sycl` + `QWEN_MLA_NUM_WARPS=8` + `QWEN_MLA_NUM_STAGES=2` +
 `QWEN_MLA_ALIGN_FREE=1` + `QWEN_MLA_GDN_META_CACHE=1` = **12.3-13.1 tok/s** (vs 12.78 baseline) —
 no gain. Triton emits no DPAS (`XMX_INT4/INT8/BF16=0`). So no config-level knob closes the
-remaining 1.4x; it is the MLA/GDN kernel implementation vs AWQ's FlashAttention, and a DPAS
+remaining 1.4x; it is the GLA (grouped latent attention)/GDN kernel implementation vs AWQ's FlashAttention, and a DPAS
 attention kernel would have to be written (not available via Triton).
 - Triton int4 GEMV (`triton_int4_gemv_bench.py`): 0.47-0.89x of native, `XMX_INT4/INT8/BF16=0`.
 - MTP 0.13 tok/s; n-gram DEVICE_LOST; CUDA graphs OOM; PP2 0.63 tok/s (throughput-only).

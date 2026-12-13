@@ -221,7 +221,7 @@ nothing was committed.
 
 ## 8. GLA-g2-INT4 build (this folder, 2026-12-12)
 
-This copy targets `Qwen3.8-27B-GLA-g2-INT4` (arch `Qwen3_5MLAForConditionalGeneration`), not the
+This copy targets `Qwen3.8-27B-GLA-g2-INT4` — **GLA = Grouped Latent Attention** (arch `Qwen3_5MLAForConditionalGeneration`), not the
 stock Qwen3.8 in sections 1–7.
 
 - **Model dir**: `/home/fra/data/models/safetensors/Qwen3.8-27B-GLA-g2-INT4-XPU` (reconstructed).
@@ -262,12 +262,13 @@ Why slower / what does NOT help (all measured):
   single-stream (0.63 tok/s): stages run sequentially with a per-token handoff (pipeline bubble),
   and the embedding/`lm_head` are unsharded so it needs 6 GiB offload. Throughput-only mode.
 - **Speculative decoding** is not viable: MTP runs at ~0.13 tok/s; n-gram trips a device-lost on
-  the multi-row verify path. The MLA verify kernel (`qrows>1`) is unusable on this stack.
+  the multi-row verify path. The GLA verify kernel (`qrows>1`) is unusable on this stack.
 - **Verified AWQ baseline**: AWQ-INT4 at TP2 measures **17.96 tok/s** on this box (foreground
   launcher; the `run.sh` `-d` + systemd-collect teardown was the earlier hang). Attention-path patches (edge fla) and plugin knobs
-  (`ALIGN_FREE`, `GDN_META_CACHE`) were measured and give no change (2.99 tok/s); see
+  (`ALIGN_FREE`, `GDN_META_CACHE`, GDN `sycl`) were re-tested at zero offload and give no change
+  (12.3-13.1 vs 12.8 tok/s); see
   `VERIFICATION.md`. GLA uses the
-  **same** `XPUwNa16` int4 kernel, so the ~6x gap is the MLA/GDN attention path (Triton) + FP8
+  **same** `XPUwNa16` int4 kernel, so the ~1.4x gap is the GLA (grouped latent attention)/GDN path (Triton) + FP8
   `group_1`, not the quant kernel.
 
 Treat GLA-g2 as a **correctness result with linear concurrency scaling**; keep the AWQ-INT4
@@ -291,7 +292,7 @@ Measured with `meatposes/xmxmon` (Level Zero metric streamers; needs
 
 Verdict: batch-1 decode is **operand-prep bound**, not bandwidth- or dispatch-bound.
 `VectorEngineProfile`: XMX is used (BF16) but **prep work / XMX ≈ 7.7×** (dense-matmul floor
-0.03) and XVE_ACTIVE ≈ 1.2% — the W4/FP8 dequant, not the matmul, dominates. The MLA decode path
+0.03) and XVE_ACTIVE ≈ 1.2% — the W4/FP8 dequant, not the matmul, dominates. The GLA decode path
 is Triton-only on XPU (flashinfer needs CUDA) and one GPU sits on x4, so TP all-reduce serializes
 the pair. Shrinking weights does not help; amortizing dequant across more tokens (batching) does.
 
@@ -309,16 +310,16 @@ the pair. Shrinking weights does not help; amortizing dequant across more tokens
 
 Per-request speed is unchanged; batching amortizes the per-token attention/dequant work.
 Throughput mode: `MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh`. The verified AWQ TP2 baseline is
-17.96 tok/s; GLA's gap is its MLA/GDN attention kernels (same int4 GEMM as AWQ), so the axis to
+17.96 tok/s; GLA's gap is its GLA/GDN attention kernels (same int4 GEMM as AWQ), so the axis to
 scale today is aggregate (knee ~14-15 tok/s at c>=8) and the next fix is the attention path.
 
 Correctness evidence: `VERIFICATION.md` — on `xpu:0`: INT8→FP8 error bounds PASS; decode numerics
 PASS (ranks 256/768/1792); rank-1792 two-pass PASS (6 cases); FP8-KV PASS (11 cases, bf16+e4m3).
 `test_fi_partial_rope` is CUDA-only (needs `flashinfer`). All tests select `xpu:0` via
-`QWEN_MLA_TEST_DEVICE`; the wide-MLA path uses the `_small_smem` XPU fix.
+`QWEN_MLA_TEST_DEVICE`; the wide-GLA (grouped latent) path uses the `_small_smem` XPU fix.
 
 Every unresolved shortfall (single-stream parity, MTP, n-gram, compile/graphs, PP2) is
-tabulated as an irreducible B580/XPU-MLA limit, with citations, in `VERIFICATION.md`
+tabulated as an irreducible B580/XPU-GLA limit, with citations, in `VERIFICATION.md`
 "Irreducible limits" table.
 
 ### Launcher knobs (`run.sh`)
