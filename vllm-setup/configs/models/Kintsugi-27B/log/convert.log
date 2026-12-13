@@ -1,0 +1,17 @@
+1199 tensors, K map 400 projections
+  model-00001-of-00014.safetensors: 39 tensors, 3.95 GiB (96 s)
+  model-00002-of-00014.safetensors: 67 tensors, 3.92 GiB (106 s)
+  model-00003-of-00014.safetensors: 79 tensors, 3.93 GiB (133 s)
+  model-00004-of-00014.safetensors: 69 tensors, 3.88 GiB (111 s)
+  model-00005-of-00014.safetensors: 76 tensors, 3.91 GiB (115 s)
+  model-00006-of-00014.safetensors: 69 tensors, 3.88 GiB (110 s)
+  model-00007-of-00014.safetensors: 76 tensors, 3.91 GiB (116 s)
+  model-00008-of-00014.safetensors: 69 tensors, 3.88 GiB (142 s)
+  model-00009-of-00014.safetensors: 79 tensors, 3.93 GiB (132 s)
+  model-00010-of-00014.safetensors: 66 tensors, 3.86 GiB (132 s)
+  model-00011-of-00014.safetensors: 79 tensors, 3.93 GiB (143 s)
+  model-00012-of-00014.safetensors: 69 tensors, 3.88 GiB (133 s)
+  model-00013-of-00014.safetensors: 28 tensors, 3.85 GiB (120 s)
+  model-00014-of-00014.safetensors: 334 tensors, 1.02 GiB (26 s)
+wrote 51.75 GiB to /home/fra/data/models/safetensors/Kintsugi-27B in 1621 s
+done
