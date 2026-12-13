@@ -77,3 +77,7 @@ Cost: first request after start pays ~43 s JIT. Now in `run.sh` defaults.
 Compiling each GDN layer's forward (`QWEN_MLA_COMPILE_GDN`): **7.24 tok/s** vs 13.4 — markedly
 worse (custom-op graph breaks prevent fusion and add guards). Not enabled; reverted. Attention-only
 per-module compile (`QWEN_MLA_COMPILE=1`) remains the only compile win (+~5%).
+
+## Plugin GDN patches disabled (negative, 2026-12-13)
+`QWEN_MLA_ALIGN_FREE=0 QWEN_MLA_GDN_META_CACHE=0` at zero offload: **7.6 tok/s** vs 13.4 — the
+plugin's GDN align-free/meta-cache patches are essential and already on by default. Not a lever.
