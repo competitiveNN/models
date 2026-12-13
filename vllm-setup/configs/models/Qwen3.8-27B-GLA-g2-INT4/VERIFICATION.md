@@ -66,3 +66,9 @@ Added `QWEN_MLA_MIN_SPLITS` (raise decode split-K floor, matching the reserve) i
 tested at 16 (warm, 96 tok): **12.98 tok/s vs 12.8 baseline** — within noise. At short context the
 GLA decode is projection/ALU-bound, not KV-scan-bound, so extra split-K parallelism does not help.
 Reverted (no-op by default). Not a lever; the 22 ms is per-layer projection/ALU work.
+
+## Per-module torch.compile fusion (zero offload, 2026-12-13)
+`QWEN_MLA_COMPILE=1` compiles just the attention forward (`qwen3_5_mla.py`), fusing the per-token
+projection→rms→rope→scatter→sigmoid ALU chain into fewer kernels (full-model compile OOMs; the
+submodule fits). Warm, 96 tok: **13.31-13.36 tok/s** vs 12.8 baseline (+~5%), coherent.
+Cost: first request after start pays ~43 s JIT. Now in `run.sh` defaults.

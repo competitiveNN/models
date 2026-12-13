@@ -242,6 +242,18 @@ class Qwen3_5MLAAttention(nn.Module):
         )
 
     def forward(self, positions: torch.Tensor, hidden_states: torch.Tensor) -> torch.Tensor:
+        # Optional per-attention-module torch.compile to fuse the per-token rms/rope/scatter/sigmoid
+        # ALU chain (full-model compile OOMs; this submodule is small). QWEN_MLA_COMPILE=1 to enable.
+        import os
+        if os.environ.get("QWEN_MLA_COMPILE") == "1":
+            fn = getattr(self, "_compiled_fwd", None)
+            if fn is None:
+                fn = torch.compile(self._forward_body, dynamic=True)
+                self._compiled_fwd = fn
+            return fn(positions, hidden_states)
+        return self._forward_body(positions, hidden_states)
+
+    def _forward_body(self, positions: torch.Tensor, hidden_states: torch.Tensor) -> torch.Tensor:
         n = hidden_states.shape[0]
         nh, hd, rd = self.num_heads, self.head_dim, self.rope_dim
         w = (1.0 + self.k_norm.weight.float())            # Qwen3_5RMSNorm is (1 + weight)
