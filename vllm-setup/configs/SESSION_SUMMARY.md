@@ -16,7 +16,7 @@ Purpose: capture state before switching to a different quant. GLA task is commit
   `packed_dim=1` / zp `packed_dim=0`, bf16 scale, `.contiguous()`, rebuild index from shard headers.
 - `convert_int8_to_fp8.py` (+ `--verify`): alternate int8→FP8 path with cosine/rel error bounds.
 - Vendored plugin `models/.../plugin` (qwen-mla rebased): absorbed GLA decode, fixes for this checkpoint
-  (`_small_smem` xpu, prefix-only `_ABsORBED_MAPPER`, `_build_decode(max_query_len)`); mount `/plugin:ro`,
+  (`_small_smem` xpu, prefix-only `_ABSORBED_MAPPER`, `_build_decode(max_query_len)`); mount `/plugin:ro`,
   `VLLM_PLUGINS=qwen_mla PYTHONPATH=/plugin/site:/plugin`.
 - XPU numeric oracles (run `QWEN_MLA_TEST_DEVICE=xpu:0`): `test_decode_numerics.py` (ranks 256/768/1792),
   `test_two_pass_1792.py`, `test_fp8_kv.py` — all PASS; these are the correctness gates for any new quant.
