@@ -3,7 +3,7 @@
 # which dies when the launching systemd unit is collected). Measured 17.96 tok/s.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-EDGE="$HERE/vllm/patches/edge"
+EDGE="$(cd "$HERE/../Qwen3.8-27B-GLA-g2-INT4/vllm/patches/edge" && pwd)"
 IMG=ghcr.io/greglechin/vllm-xpu@sha256:ca166ccbb3fab58de2002f0a982eae12cc4b7d6ba81887c7e582a8a4db875a7a
 exec /run/host/usr/bin/podman run --rm --replace --pull never \
   --name vllm-awqtp --network host --ipc host --device /dev/dri \

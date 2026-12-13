@@ -48,3 +48,17 @@ Goal: close the gap vs the 17.96 AWQ baseline by speeding GLA's MLA/GDN path.
 Conclusion: no config- or GPU-patch-level optimization moves GLA single-stream. The gap is the
 MLA/GDN Triton kernels themselves (hand-tuned, ALU-bound on XPU per xmxmon). Closing it requires
 new int8/int4-DPAS attention kernels — kernel engineering, not configuration. Measured, not assumed.
+
+## Offload cost is the dominant single-stream factor (2026-12-13)
+Caused by GLA (~21.3 GiB) not fitting in 2x12 GiB (AWQ ~19.6 GiB does), so MLP weights are
+streamed over the x4 PCIe link every token. Measured (TP2, ctx as noted):
+| OFFLOAD_GB | ctx | tok/s |
+|---|---|---|
+| 1.5 | 2048 | 2.99 |
+| 0.7 | 1024 | 5.04 |
+| 0.4 | 512 | 6.81 |
+| 0.4 | 1024 | **6.78** |
+Default `run.sh` now uses 0.4 GiB offload / ctx 1024 (2.3x the old default). Zero offload is not
+reachable (weights ~10.49 GiB vs ~10.5 GiB free, no KV room); it needs ~0.5 GiB/GPU shaved
+(group_1 FP8->int4 or lm_head FP8). GDN backend (sycl/triton), fla patches, and MLA knobs were
+all measured at 2.99 with offload 1.5 — i.e. not the bottleneck.
