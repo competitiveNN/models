@@ -56,3 +56,7 @@ attention kernel would have to be written (not available via Triton).
 
 Kernel-path attempts were measured at the **zero-offload 12.8 tok/s** config (not masked by offload):
 sycl GDN, MLA warps/stages, ALIGN_FREE/GDN_META_CACHE, materialized arch, compile — none improve.
+
+## dtype at zero offload
+fp16 (`DTYPE=float16`), GPUMEM=0.92/OFFLOAD=0: **2.18 tok/s** — far slower than bf16 (**12.8**); the
+int4/fp8 XPU kernels are bf16-optimized. bf16 is required; this is the fastest measured config.
