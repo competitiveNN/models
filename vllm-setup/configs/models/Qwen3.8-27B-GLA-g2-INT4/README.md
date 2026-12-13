@@ -262,9 +262,10 @@ Why slower / what does NOT help (all measured):
   and the embedding/`lm_head` are unsharded so it needs 6 GiB offload. Throughput-only mode.
 - **Speculative decoding** is not viable: MTP runs at ~0.13 tok/s; n-gram trips a device-lost on
   the multi-row verify path. The MLA verify kernel (`qrows>1`) is unusable on this stack.
-- The AWQ build's ~18.5 tok/s is **not a like-for-like comparison**: it is a different
-  architecture (standard GQA attention, not MLA) and runs PP2 with no per-layer TP all-reduce.
-  GLA's remaining gap is the MLA-on-XPU decode path, not a config mistake.
+- **Verified AWQ baseline**: AWQ-INT4 at TP2 measures **17.96 tok/s** on this box (foreground
+  launcher; the `run.sh` `-d` + systemd-collect teardown was the earlier hang). GLA uses the
+  **same** `XPUwNa16` int4 kernel, so the ~6x gap is the MLA/GDN attention path (Triton) + FP8
+  `group_1`, not the quant kernel.
 
 Treat GLA-g2 as a **correctness result with linear concurrency scaling**; keep the AWQ-INT4
 folder as the single-stream production model. Both cannot run at once (VRAM).
@@ -303,10 +304,10 @@ the pair. Shrinking weights does not help; amortizing dequant across more tokens
 | 8 | **14.0 tok/s** |
 | 16 | 15.1 tok/s (knee; `MAX_SEQS=8` splits this into two waves) |
 
-Per-request speed is unchanged; batching amortizes the dequant across tokens. Throughput mode:
-`MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh`. Single-stream parity with the AWQ build is not
-reachable because AWQ is a different, non-MLA architecture run with PP2; aggregate is the axis to
-scale for this model (the knee is ~14–15 tok/s at c≥8).
+Per-request speed is unchanged; batching amortizes the per-token attention/dequant work.
+Throughput mode: `MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh`. The verified AWQ TP2 baseline is
+17.96 tok/s; GLA's gap is its MLA/GDN attention kernels (same int4 GEMM as AWQ), so the axis to
+scale today is aggregate (knee ~14-15 tok/s at c>=8) and the next fix is the attention path.
 
 Correctness evidence: `VERIFICATION.md` — on `xpu:0`: INT8→FP8 error bounds PASS; decode numerics
 PASS (ranks 256/768/1792); rank-1792 two-pass PASS (6 cases); FP8-KV PASS (11 cases, bf16+e4m3).
