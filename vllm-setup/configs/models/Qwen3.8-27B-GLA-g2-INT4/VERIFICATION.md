@@ -33,3 +33,14 @@ remaining 1.4x; it is the GLA (grouped latent attention)/GDN kernel implementati
 attention kernel would have to be written (not available via Triton).
 - Triton int4 GEMV (`triton_int4_gemv_bench.py`): 0.47-0.89x of native, `XMX_INT4/INT8/BF16=0`.
 - MTP 0.13 tok/s; n-gram DEVICE_LOST; CUDA graphs OOM; PP2 0.63 tok/s (throughput-only).
+
+## Additional zero-offload attempts (2026-12-13, measured)
+- torch.compile (`-cc.cudagraph_mode=none`) at GPUMEM=0.92/OFFLOAD=0: **OOM** — compile buffers
+  exceed the ~1.2 GiB KV headroom (weights 9.22 GiB). Not usable.
+- Materialized GLA (`architectures=[Qwen3_5MLAMaterializedForCausalLM]`, would use vLLM's
+  FlashAttention): **fails to load** — checkpoint has fused `in_proj_ba`, the materialized model
+  expects `in_proj_baa`. Incompatible weights.
+- SYCL GDN (`--gdn-prefill-backend sycl`): the `gdn_attention` op is present and sycl is resolved,
+  but decode is unchanged (12.3-13.1). Triton int4 GEMV, bf16 KV, and attention knobs likewise no
+  gain. The residual 1.4x is the GLA (grouped latent attention) Triton decode itself; closing it
+  needs a hand-written faster attention kernel (Intel's SYCL/oneDNN kernels are already at parity).
