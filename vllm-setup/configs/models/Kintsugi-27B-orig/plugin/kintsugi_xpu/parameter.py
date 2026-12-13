@@ -1,0 +1,47 @@
+"""Parameter classes for Kintsugi Escha W2 weights on Intel XPU."""
+
+from __future__ import annotations
+
+import torch
+
+from vllm.model_executor.parameter import (
+    BasevLLMParameter,
+    ChannelQuantScaleParameter,
+    PackedvLLMParameter,
+    PerTensorScaleParameter,
+)
+
+__all__ = ["KintsugiRinParameter", "KintsugiRoutParameter"]
+
+
+class KintsugiRinParameter(PerTensorScaleParameter):
+    """Per-shard input scales (rin), shape (num_shards, in_features_per_partition)."""
+
+    def _load_into_shard_id(self, loaded_weight: torch.Tensor, shard_id, **kwargs) -> None:
+        row = self.data[self._shard_id_as_int(shard_id)]
+        assert row.shape == loaded_weight.shape, (
+            f"rin shard {shard_id}: expected {tuple(row.shape)}, "
+            f"got {tuple(loaded_weight.shape)}"
+        )
+        row.copy_(loaded_weight)
+
+    def load_column_parallel_weight(self, loaded_weight: torch.Tensor) -> None:
+        assert self.data.shape[0] == 1
+        self.data[0].copy_(loaded_weight)
+
+    def load_row_parallel_weight(self, loaded_weight: torch.Tensor) -> None:
+        assert self.data.shape[0] == 1, "row-parallel Kintsugi layers are never fused"
+        shard_size = self.data.shape[1]
+        start = self.tp_rank * shard_size
+        avail = max(0, min(shard_size, loaded_weight.shape[0] - start))
+        if avail < shard_size:
+            self.data[0].zero_()
+        if avail > 0:
+            self.data[0, :avail].copy_(loaded_weight.narrow(0, start, avail))
+
+
+class KintsugiRoutParameter(ChannelQuantScaleParameter):
+    """Per-output-channel output scales (rout), one value per output feature."""
+
+    def load_column_parallel_weight(self, loaded_weight: torch.Tensor) -> None:
+        self.data.copy_(loaded_weight)

@@ -1,0 +1,4 @@
+Metadata-Version: 2.1
+Name: kintsugi_xpu
+Version: 1.0.0
+Summary: Kintsugi-27B Escha W2 quantization support for vLLM on Intel XPU

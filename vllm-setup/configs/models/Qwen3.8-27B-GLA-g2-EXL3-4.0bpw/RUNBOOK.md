@@ -10,6 +10,7 @@ cd models/Qwen3.8-27B-GLA-g2-EXL3-4.0bpw
 GPUMEM=0.80 OFFLOAD_GB=2 ./run.sh           # lower GPUMEM + CPU offload
 GPUMEM=0.75 OFFLOAD_GB=4 ./run.sh           # more aggressive
 TP=1 ZE_AFFINITY_MASK=0 ./run.sh            # single GPU, isolate multi-GPU
+PP=2 TP=1 ZE_AFFINITY_MASK=0,1 ./run.sh     # split 64 layers across 2 GPUs (32 each)
 ```
 
 ## Plugins

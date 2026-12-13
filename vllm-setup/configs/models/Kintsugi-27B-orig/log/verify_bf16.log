@@ -1,0 +1,21 @@
+projections compared: 400  (escha-decoded)
+  K=2: n=227 cos min=0.94774 median=0.95810 max=0.96080  rel median=0.2873
+  K=3: n=173 cos min=0.98620 median=0.98966 max=0.99051  rel median=0.1435
+worst 5:
+   model.language_model.layers.0.mlp.gate_proj.weight: cos=0.94774 rel=0.3235 rms_ratio=1.0013
+   model.language_model.layers.0.mlp.up_proj.weight: cos=0.94778 rel=0.3232 rms_ratio=1.0003
+   model.language_model.layers.43.self_attn.o_proj.weight: cos=0.95067 rel=0.3107 rms_ratio=0.9691
+   model.language_model.layers.11.self_attn.o_proj.weight: cos=0.95069 rel=0.3129 rms_ratio=0.9922
+   model.language_model.layers.15.self_attn.o_proj.weight: cos=0.95070 rel=0.3128 rms_ratio=0.9915
+other tensors compared: 799
+  effectively exact (cos>0.999999, rel<1e-6): 789/799
+   model.language_model.embed_tokens.weight: cos=0.999984 rel=5.64e-03 rms_ratio=1.00002
+   lm_head.weight: cos=0.999983 rel=5.75e-03 rms_ratio=1.00003
+   mtp.fc.weight: cos=0.996622 rel=8.22e-02 rms_ratio=1.00043
+   mtp.layers.0.self_attn.q_proj.weight: cos=0.996133 rel=8.80e-02 rms_ratio=1.00155
+   mtp.layers.0.self_attn.k_proj.weight: cos=0.995594 rel=9.40e-02 rms_ratio=1.00238
+   mtp.layers.0.self_attn.v_proj.weight: cos=0.996021 rel=8.93e-02 rms_ratio=1.00166
+   mtp.layers.0.self_attn.o_proj.weight: cos=0.995536 rel=9.46e-02 rms_ratio=1.00233
+   mtp.layers.0.mlp.gate_proj.weight: cos=0.996244 rel=8.67e-02 rms_ratio=1.00138
+   mtp.layers.0.mlp.up_proj.weight: cos=0.996248 rel=8.67e-02 rms_ratio=1.00137
+   mtp.layers.0.mlp.down_proj.weight: cos=0.995690 rel=9.30e-02 rms_ratio=1.00211
