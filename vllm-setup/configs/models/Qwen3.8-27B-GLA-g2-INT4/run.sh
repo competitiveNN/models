@@ -5,8 +5,8 @@
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
-GPUMEM="${GPUMEM:-0.93}"
-OFFLOAD_GB="${OFFLOAD_GB:-0.4}"
+GPUMEM="${GPUMEM:-0.92}"
+OFFLOAD_GB="${OFFLOAD_GB:-0}"
 MAXLEN="${MAXLEN:-1024}"
 MAX_SEQS="${MAX_SEQS:-1}"
 TP="${TP:-2}"

@@ -233,24 +233,23 @@ stock Qwen3.8 in sections 1–7.
   `convert_int8_to_fp8.py`, then `fix_fp8_index.py` rebuilds the index. Re-run both if the source
   checkpoint changes.
 - **Launcher**: `run.sh` (port 8020, container `vllm-gla-real`, TP2, eager). Defaults
-  `GPUMEM=0.93 OFFLOAD_GB=0.4 MAXLEN=1024 MAX_SEQS=1 TP=2 PP=1 DTYPE=bfloat16`; all overridable
+  `GPUMEM=0.92 OFFLOAD_GB=0 MAXLEN=1024 MAX_SEQS=1 TP=2 PP=1 DTYPE=bfloat16`; all overridable
   via env. In a
   Toolbox it re-execs under `systemd-run --user` (direct host podman fails: `libsubid.so.6` /
   read-only libpod); `--replace` makes restarts idempotent.
 
-Measured single-stream decode (warm): **~6.8 tok/s** with the low-offload defaults. CPU offload
-over the x4 link is the dominant cost (1.5 GiB -> 2.99, 0.7 GiB -> 5.04, 0.4 GiB -> 6.8); GLA
-(~21.3 GiB) does not fit in 2x12 GiB while AWQ (~19.6 GiB) does, which is the bulk of the gap.
-First request pays a ~30 s JIT TTFT; later requests ~0.3 s.
+Measured single-stream decode (warm): **~12.3 tok/s** with zero offload. `group_1` was converted
+FP8->int4 (gs32) to save ~0.85 GiB/GPU so the 21.3 GiB model fits in 2x12 GiB (9.22 GiB/GPU).
+CPU offload over the x4 link had been the dominant cost: 1.5 GiB -> 2.99, 0.4 GiB -> 6.8,
+0 offload -> 12.3 tok/s (4.1x). Quality checked: Tokyo / 391 / 4 all correct.
 
 Why slower / what does NOT help (all measured):
 
 | variant | result |
 |---|---|
-| TP2, low-offload defaults (`GPUMEM=0.93 OFFLOAD_GB=0.4`, ctx 1024) | **~6.8 tok/s** |
-| TP2, `OFFLOAD_GB=0.7` ctx 1024 | ~5.0 tok/s |
-| TP2, `OFFLOAD_GB=1.5` ctx 2048 (old default) | ~2.99 tok/s |
-| TP2, fp16 (`DTYPE=float16`) | ~3.0 tok/s |
+| TP2, zero-offload defaults (group_1 int4), ctx 1024 | **~12.3 tok/s** |
+| TP2, `OFFLOAD_GB=0.4` (FP8 group_1), ctx 1024 | ~6.8 tok/s |
+| TP2, `OFFLOAD_GB=1.5` (original) | ~2.99 tok/s |
 | torch.compile (no graphs), offload 2 GiB, ctx 1024 | ~2.0 tok/s |
 | CUDA graphs | OOM at KV-cache check |
 | **PP2** (`TP=1 PP=2`, offload 6 GiB, ctx 512) | starts; **0.63 tok/s** single-stream |
