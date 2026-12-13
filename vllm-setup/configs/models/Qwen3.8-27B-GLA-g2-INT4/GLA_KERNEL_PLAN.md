@@ -98,6 +98,20 @@ split-K, fused epilogue. Separate kernels for prefill and multi-row (`qrows>1`) 
   fp16 2.18; torch.compile OOM; Triton int4 GEMV 0.47–0.89×; MTP 0.13; n-gram DEVICE_LOST; graphs OOM; PP2 0.63.
 - Gate: single-stream ≥17.96 tok/s, numerics cos>0.999 / rel≤5e-2, coherence Tokyo/391/4.
 
+### Profiling with xmxmon (meatposes/xmxmon)
+- Purpose: per-precision XMX counters (INT2/INT4/INT8/FP16/BF16) + occupancy/ALU/L3/bandwidth, sampled
+  device-wide via Level Zero metric streamers without wrapping the workload. Ideal for judging whether a
+  decode kernel is using matrix engines or is ALU-bound.
+- Build: `g++ -O2 -o xmxmon xmxmon.cpp -lze_loader` (needs `libze-dev`); counters require
+  `sysctl dev.xe.observation_paranoid=0`.
+- Sample while the server decodes: `xmxmon --device N --group VectorEngineProfile --period-ms 100
+  --duration 60 --out run.csv` (or `ComputeBasic` / `MemoryProfile`), then `xmx-summary.py --detailed run.csv`.
+  One streamer per device; a capture just tees samples.
+- Read: `XVE_INST_EXECUTED_XMX_INT4/INT8/BF16` (which precision is used), `prep work / XMX` (operand-prep
+  tax; dense matmul floor ≈0.03), `XVE_ACTIVE`, occupancy, `L3 hit rate`, VRAM GB/s, dispatch overhead.
+- Prior finding (12.8 tok/s): decode is ALU-bound with low XVE occupancy; `XMX_BF16` active, `XMX_INT4=0`.
+  Use this as the before/after baseline for each kernel phase.
+
 ### First concrete steps
 1. Profile the 16-vs-48 layer split at zero offload to confirm the 22 ms.
 2. Triton split-K/tile tuning of `_decode_grouped_att_m_fwd` (fuse rms+rope+dequant), per rank.
