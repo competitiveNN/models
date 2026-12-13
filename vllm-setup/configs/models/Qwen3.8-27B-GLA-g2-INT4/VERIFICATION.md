@@ -34,7 +34,7 @@ GPUs saturate. Per-request latency is unchanged.
 ## Irreducible limits on B580 / XPU MLA
 | # | Item | Measured | Why irreducible (evidence: README section:line) |
 |---|---|---|---|
-| 1 | Single-stream parity (~18.5) | 2.9-3.04 tok/s | dequant-bound: no W4A4/W8A8 integer-XMX kernel for CT packed int4; prep/XMX ~7.7x, XVE_ACTIVE ~1.2%. AWQ is non-MLA+PP2. (README:252-256, 289-296) |
+| 1 | Single-stream parity (~18.5) | 2.9-3.04 tok/s | dequant-bound: `group_0` uses native `int4_gemm_w4a16` (image `mixed_precision/xpu.py:97`), whose oneDNN path dequantizes to BF16 internally (XMX_INT4 stays 0, prep/XMX ~7.7x). AWQ is non-MLA+PP2. (README:252-256, 289-296) |
 | 2 | MTP spec decode | 0.13 tok/s | `qrows>1` draft rows make the dequant-bound forward dominate on XPU; plugin MTP tuned for CUDA. (README:186-188, 255) |
 | 3 | n-gram spec decode | `DEVICE_LOST` | speculative first-forward faults the Level-Zero driver; not recoverable in-process. (README:256, 263-265) |
 | 4 | CUDA graphs / torch.compile | OOM | ~19 GB model / ~10.3 GB free: compile buffers + graph pool cannot coexist with a KV block on 12 GB cards. (README:252-253) |
@@ -42,3 +42,13 @@ GPUs saturate. Per-request latency is unchanged.
 
 The one blocker with an in-tree fix was the wide-MLA two-pass path (`_small_smem`), now correct on
 XPU and exercised by the passing `test_two_pass_1792` run above.
+
+## Kernel investigation (2026-12-13)
+- `group_0` already calls the native `torch.ops._xpu_C.int4_gemm_w4a16` (no Python dequant);
+  `VectorEngineProfile` shows `XMX_INT4=0` / `XMX_BF16` active, i.e. oneDNN dequantizes to BF16
+  internally — that is the prep/XMX ~7.7x.
+- `int4_gemm_w4a8` (int8 DPAS) exists and accepts zero-points, but a warm microbench is ~1.0x at
+  realistic sizes (K5120 x N5120/N17408), so switching does not approach parity and needs
+  symmetric int4 + int8 activations.
+- Reaching ~18 tok/s single-stream therefore needs a new int4-DPAS GEMV kernel (SYCL/oneDNN
+  upstream), not a config or Python patch. This is the remaining, out-of-scope work.
