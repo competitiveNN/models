@@ -293,22 +293,25 @@ the pair. Shrinking weights does not help; amortizing dequant across more tokens
 
 ### Concurrency scales ~linearly (the real throughput lever)
 
-`--max-num-seqs 4`, ctx 1024, 4 concurrent streams (warm):
+`MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2`, warm, 32-48 tok/request:
 
 | concurrency | aggregate |
 |---|---|
-| 1 | 2.1 tok/s |
+| 1 | 1.9–2.1 tok/s |
 | 2 | 4.1 tok/s |
-| 4 | **8.1 tok/s** |
+| 4 | 7.3–8.3 tok/s |
+| 8 | **14.0 tok/s** |
+| 16 | 15.1 tok/s (knee; `MAX_SEQS=8` splits this into two waves) |
 
 Per-request speed is unchanged; batching amortizes the dequant across tokens. Throughput mode:
 `MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh`. Single-stream parity with the AWQ build is not
 reachable because AWQ is a different, non-MLA architecture run with PP2; aggregate is the axis to
-scale for this model.
+scale for this model (the knee is ~14–15 tok/s at c≥8).
 
-Correctness evidence: `VERIFICATION.md` (INT8→FP8 error bounds PASS; XPU decode numerics PASS for
-ranks 256/768/1792 via `plugin/tests/test_decode_numerics.py`, after fixing the `_small_smem`
-CUDA-only two-pass check to handle XPU).
+Correctness evidence: `VERIFICATION.md` — on `xpu:0`: INT8→FP8 error bounds PASS; decode numerics
+PASS (ranks 256/768/1792); rank-1792 two-pass PASS (6 cases); FP8-KV PASS (11 cases, bf16+e4m3).
+`test_fi_partial_rope` is CUDA-only (needs `flashinfer`). All tests select `xpu:0` via
+`QWEN_MLA_TEST_DEVICE`; the wide-MLA path uses the `_small_smem` XPU fix.
 
 Every unresolved shortfall (single-stream parity, MTP, n-gram, compile/graphs, PP2) is
 tabulated as an irreducible B580/XPU-MLA limit, with citations, in `VERIFICATION.md`

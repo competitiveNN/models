@@ -16,6 +16,7 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import os
 import torch  # noqa: E402
 
 PAGE = 400            # overridden by --page (the live model uses 784)
@@ -98,7 +99,7 @@ def main():
     a = ap.parse_args()
     global PAGE, SHUFFLE, RAGGED, RMS_SPREAD
     PAGE, SHUFFLE, RAGGED, RMS_SPREAD = a.page, a.shuffle, a.ragged, a.rms_spread
-    dev = torch.device("cuda:0")
+    dev = torch.device(os.environ.get("QWEN_MLA_TEST_DEVICE", "cuda:0" if torch.cuda.is_available() else "xpu:0"))
     from qwen_mla import fi_mla
     print(f"{'rank':>5}{'heads':>6}{'rope':>5}{'kpe':>5}   triton vs ref (max/mean)   fi vs ref (max/mean)   fi vs triton")
     bad = 0

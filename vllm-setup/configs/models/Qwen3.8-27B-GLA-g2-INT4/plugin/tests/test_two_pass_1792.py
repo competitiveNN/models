@@ -9,7 +9,7 @@ import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.p
 import torch
 import test_fi_partial_rope as T
 T.PAGE, T.SHUFFLE, T.RAGGED, T.RMS_SPREAD = 784, True, True, True
-dev = torch.device("cuda:0")
+dev = torch.device(os.environ.get("QWEN_MLA_TEST_DEVICE", "cuda:0" if torch.cuda.is_available() else "xpu:0"))
 for heads, rope in ((24, 232), (12, 116), (24, 256)):
     for ctx, batch in ((4096, 4), (16384, 6)):
         rank = 1792

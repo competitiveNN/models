@@ -13,10 +13,11 @@ import pathlib
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import os
 import torch  # noqa: E402
 
 PAGE = 784
-dev = torch.device("cuda:0")
+dev = torch.device(os.environ.get("QWEN_MLA_TEST_DEVICE", "cuda:0" if torch.cuda.is_available() else "xpu:0"))
 F8 = torch.float8_e4m3fn
 
 
