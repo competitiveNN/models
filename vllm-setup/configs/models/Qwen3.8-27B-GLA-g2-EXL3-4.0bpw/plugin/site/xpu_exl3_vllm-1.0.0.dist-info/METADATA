@@ -1,0 +1,4 @@
+Metadata-Version: 2.1
+Name: xpu_exl3
+Version: 1.0.0
+Summary: EXL3 trellis quantization support for vLLM on Intel XPU

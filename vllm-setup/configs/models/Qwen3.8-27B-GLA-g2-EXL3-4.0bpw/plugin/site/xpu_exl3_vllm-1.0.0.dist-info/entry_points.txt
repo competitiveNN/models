@@ -1,0 +1,2 @@
+[vllm.general_plugins]
+xpu_exl3 = xpu_exl3:register
