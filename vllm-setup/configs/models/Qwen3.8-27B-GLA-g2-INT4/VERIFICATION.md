@@ -72,3 +72,8 @@ Reverted (no-op by default). Not a lever; the 22 ms is per-layer projection/ALU 
 projection→rms→rope→scatter→sigmoid ALU chain into fewer kernels (full-model compile OOMs; the
 submodule fits). Warm, 96 tok: **13.31-13.36 tok/s** vs 12.8 baseline (+~5%), coherent.
 Cost: first request after start pays ~43 s JIT. Now in `run.sh` defaults.
+
+## GDN per-layer torch.compile (negative, 2026-12-13)
+Compiling each GDN layer's forward (`QWEN_MLA_COMPILE_GDN`): **7.24 tok/s** vs 13.4 — markedly
+worse (custom-op graph breaks prevent fusion and add guards). Not enabled; reverted. Attention-only
+per-module compile (`QWEN_MLA_COMPILE=1`) remains the only compile win (+~5%).
