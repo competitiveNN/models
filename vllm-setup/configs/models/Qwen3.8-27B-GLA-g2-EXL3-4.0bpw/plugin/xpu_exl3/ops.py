@@ -17,6 +17,7 @@ import torch
 
 from xpu_exl3 import kernel as _kernel
 from xpu_exl3 import hadamard as _hadamard
+from xpu_exl3 import profiling as _profiling
 
 HAD_BLOCK = 128
 
@@ -133,32 +134,55 @@ def exl3_linear(
 
     use_triton = (p == 64)  # 4-bit: 16*4=64 packed int16 per tile
 
-    outputs = []
-    col_off = 0
-    for g in range(groups):
-        n_g = group_n[g]
+    prof = _profiling.begin_call(M, K, n_total, groups)
+    try:
+        outputs = []
+        col_off = 0
+        for g in range(groups):
+            n_g = group_n[g]
 
-        # ---- input transform: z_g = had(x * suh[g]) ------------------
-        z_g = (x_flat * suh[g:g + 1])                            # [M, K]
-        z_g = _hadamard.hadamard_transform(z_g, HAD_BLOCK)       # [M, K]
+            # ---- input transform: z_g = had(x * suh[g]) ------------------
+            if prof is not None:
+                prof.enter("had_in")
+            z_g = (x_flat * suh[g:g + 1])                            # [M, K]
+            z_g = _hadamard.hadamard_transform(z_g, HAD_BLOCK)       # [M, K]
+            if prof is not None:
+                prof.leave()
 
-        # ---- GEMM: z_g @ Q[:, cols_g] --------------------------------
-        tn_g = n_g // 16
-        trellis_g = trellis[:, col_off // 16:(col_off + n_g) // 16, :]
-        if use_triton:
-            out_g = _kernel.exl3_gemm(z_g, trellis_g)            # [M, n_g]
-        else:
-            out_g = _exl3_reference_gemm(z_g, trellis_g)         # [M, n_g]
+            # ---- GEMM: z_g @ Q[:, cols_g] --------------------------------
+            tn_g = n_g // 16
+            trellis_g = trellis[:, col_off // 16:(col_off + n_g) // 16, :]
+            if prof is not None:
+                prof.enter("gemm")
+            if use_triton:
+                out_g = _kernel.exl3_gemm(z_g, trellis_g)            # [M, n_g]
+            else:
+                out_g = _exl3_reference_gemm(z_g, trellis_g)         # [M, n_g]
+            if prof is not None:
+                prof.leave()
 
-        # ---- output transform: y_g = had(out_g) * svh[cols_g] --------
-        y_g = _hadamard.hadamard_transform(out_g, HAD_BLOCK)     # [M, n_g]
-        y_g = y_g * svh[col_off:col_off + n_g]                   # [M, n_g]
+            # ---- output transform: y_g = had(out_g) * svh[cols_g] --------
+            if prof is not None:
+                prof.enter("had_out")
+            y_g = _hadamard.hadamard_transform(out_g, HAD_BLOCK)     # [M, n_g]
+            if prof is not None:
+                prof.leave()
 
-        outputs.append(y_g)
-        col_off += n_g
+            if prof is not None:
+                prof.enter("svh")
+            y_g = y_g * svh[col_off:col_off + n_g]                   # [M, n_g]
+            if prof is not None:
+                prof.leave()
 
-    out = torch.cat(outputs, dim=1)                              # [M, n_total]
-    return out.to(original_dtype).view(*x_shape[:-1], n_total)
+            outputs.append(y_g)
+            col_off += n_g
+
+        out = torch.cat(outputs, dim=1)                              # [M, n_total]
+        return out.to(original_dtype).view(*x_shape[:-1], n_total)
+    finally:
+        if prof is not None:
+            _profiling.end_call(prof)
+
 
 
 def reserve(like: torch.Tensor, max_tokens: int, k: int, n: int, groups: int) -> None:

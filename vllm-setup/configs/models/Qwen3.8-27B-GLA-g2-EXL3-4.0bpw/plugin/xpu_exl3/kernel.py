@@ -8,9 +8,13 @@ decodes each [16,16] trellis tile and dots with the activation block.
 Adapted from scratch-exl3/exl3_kernel.py (validated bit-exact on B580).
 """
 
+import time
+
 import torch
 import triton
 import triton.language as tl
+
+from xpu_exl3 import profiling as _profiling
 
 MUL1_MULT = tl.constexpr(0x83DCD12D)
 K_INV = tl.constexpr(0.00676727294921875)
@@ -110,11 +114,15 @@ def exl3_gemm(z: torch.Tensor, trellis: torch.Tensor) -> torch.Tensor:
     out = torch.empty((M, N), dtype=torch.float16, device=z.device)
     BM = 16
     grid = (triton.cdiv(M, BM), TN)
+    if _profiling.enabled:
+        _t0 = time.perf_counter()
     exl3_gemm_kernel[grid](
         z, trellis, out, M, K,
         z.stride(0), z.stride(1),
-        TN * 32, 32,
+        trellis.stride(0) // 2, trellis.stride(1) // 2,
         out.stride(0), out.stride(1),
         BM=BM,
     )
+    if _profiling.enabled:
+        _profiling.note_gemm_host((time.perf_counter() - _t0) * 1e3)
     return out

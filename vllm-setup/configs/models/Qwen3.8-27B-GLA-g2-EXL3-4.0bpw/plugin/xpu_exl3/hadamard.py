@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import torch
 
-_HAD_CACHE: dict[int, torch.Tensor] = {}
+_HAD_CACHE: dict[tuple[int, str, torch.dtype], torch.Tensor] = {}
 
 
 def _sylvester(n: int) -> torch.Tensor:
@@ -23,12 +23,13 @@ def _sylvester(n: int) -> torch.Tensor:
 
 
 def hadamard_matrix(block: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
-    """Return the normalized block×block Hadamard matrix (cached per block size)."""
-    if block not in _HAD_CACHE:
+    """Return the normalized block×block Hadamard matrix (cached per block/device/dtype)."""
+    key = (block, str(device), dtype)
+    if key not in _HAD_CACHE:
         H = _sylvester(block).to(dtype=torch.float32)
         H = H / (block ** 0.5)
-        _HAD_CACHE[block] = H
-    return _HAD_CACHE[block].to(device=device, dtype=dtype)
+        _HAD_CACHE[key] = H.to(device=device, dtype=dtype)
+    return _HAD_CACHE[key]
 
 
 def hadamard_transform(x: torch.Tensor, block: int = 128) -> torch.Tensor:

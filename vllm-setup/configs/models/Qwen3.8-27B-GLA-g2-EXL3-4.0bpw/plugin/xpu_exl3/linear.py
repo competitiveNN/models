@@ -21,6 +21,7 @@ from vllm.model_executor.parameter import (
 )
 
 from xpu_exl3 import ops
+from xpu_exl3 import profiling as _profiling
 from xpu_exl3.config import CB_3INST, CB_MCG, CB_MUL1
 from xpu_exl3.parameter import Exl3SuhParameter
 
@@ -242,6 +243,9 @@ class Exl3LinearMethod(LinearMethodBase):
                 "EXL3 %s: coalesced %d shards into %d",
                 self.prefix, len(bounds), len(groups),
             )
+        if _profiling.enabled:
+            logger.info("EXL3 %s: profile group_n=%s bits=%d cb=%d",
+                        self.prefix, layer.exl3_group_n, self.bits, self.cb)
 
     def apply(
         self,
