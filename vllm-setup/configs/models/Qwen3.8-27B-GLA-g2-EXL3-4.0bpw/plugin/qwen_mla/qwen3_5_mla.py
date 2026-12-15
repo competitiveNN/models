@@ -583,6 +583,10 @@ class Qwen3_5MLAForCausalLM(Qwen3_5ForCausalLM):
                 if m:
                     held[(int(m.group(1)), m.group(2))] = w
                     continue
+                # Skip EXL3 lm_head quantization tensors: lm_head is kept
+                # unquantized (bf16) and loaded from lm_head.weight instead.
+                if name.startswith("lm_head.") and not name.endswith(".weight"):
+                    continue
                 yield name, w
 
         loaded = super().load_weights(_filter(weights))

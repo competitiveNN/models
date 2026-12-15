@@ -3,6 +3,8 @@
 #   single-stream: defaults
 #   throughput:    MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh
 #   EXL3 plugin:   VLLM_PLUGINS="qwen_mla,xpu_exl3" PYTHONPATH=/plugin/site:/plugin
+#   EXL3 int4:     default ON (folded W_eff -> oneDNN int4_gemm_w4a16; lm_head int4; embed int8)
+#                  disable with XPU_EXL3_USE_INT4=0 / XPU_EXL3_LMHEAD_INT4=0 / XPU_EXL3_EMBED_INT8=0
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 EDGE="$HERE/../../vllm/patches/edge"
@@ -12,12 +14,13 @@ EDGE="$HERE/../../vllm/patches/edge"
 #   2. lower GPUMEM:       GPUMEM=0.80 OFFLOAD_GB=2 TP=2
 #   3. more offload:       GPUMEM=0.75 OFFLOAD_GB=4 TP=2
 #   4. single GPU:         TP=1 ZE_AFFINITY_MASK=0 B70_WORKER_AFFINITY=0
-GPUMEM="${GPUMEM:-0.85}"
-OFFLOAD_GB="${OFFLOAD_GB:-0}"
+GPUMEM="${GPUMEM:-0.83}"
+OFFLOAD_GB="${OFFLOAD_GB:-2}"
 MAXLEN="${MAXLEN:-1024}"
 MAX_SEQS="${MAX_SEQS:-1}"
-TP="${TP:-2}"
-PP="${PP:-1}"
+MAX_BATCHED="${MAX_BATCHED:-256}"
+TP="${TP:-1}"
+PP="${PP:-2}"
 DTYPE="${DTYPE:-bfloat16}"
 # Force sequential worker startup (avoids concurrent Level Zero context
 # creation under TP=2) and per-worker ZE_AFFINITY_MASK via B70_WORKER_AFFINITY.
@@ -28,7 +31,7 @@ B70_WORKER_AFFINITY="${B70_WORKER_AFFINITY:-1}"
 if [ "${VLLM_IN_HOST:-0}" != "1" ] && [ -d /run/host ] && command -v systemd-run >/dev/null 2>&1; then
   exec systemd-run --user --collect --quiet --wait --pipe \
     --setenv=VLLM_IN_HOST=1 --setenv=GPUMEM="$GPUMEM" --setenv=OFFLOAD_GB="$OFFLOAD_GB" --setenv=TP="$TP" --setenv=PP="$PP" --setenv=DTYPE="$DTYPE" \
-    --setenv=MAXLEN="$MAXLEN" --setenv=MAX_SEQS="$MAX_SEQS" -- "$0" "$@"
+    --setenv=MAXLEN="$MAXLEN" --setenv=MAX_SEQS="$MAX_SEQS" --setenv=MAX_BATCHED="$MAX_BATCHED" -- "$0" "$@"
 fi
 
 IMG=ghcr.io/greglechin/vllm-xpu@sha256:ca166ccbb3fab58de2002f0a982eae12cc4b7d6ba81887c7e582a8a4db875a7a
@@ -37,8 +40,9 @@ exec /run/host/usr/bin/podman run --rm --replace --pull never \
   --device /dev/dri \
   --security-opt seccomp=unconfined --security-opt label=disable \
   --ulimit memlock=-1 --cap-add SYS_PTRACE \
-  -e ZE_AFFINITY_MASK=0,1 -e B70_WORKER_AFFINITY="$B70_WORKER_AFFINITY" -e VLLM_PLUGINS="qwen_mla,xpu_exl3" \
+  -e ZE_AFFINITY_MASK=0,1 -e B70_WORKER_AFFINITY="$B70_WORKER_AFFINITY"   -e VLLM_PLUGINS="qwen_mla,xpu_exl3" \
   -e PYTHONPATH=/plugin/site:/plugin \
+  -e XPU_EXL3_PACKED_MAPPING='{"qkv_proj":["q_proj","k_proj","v_proj"],"gate_up_proj":["gate_proj","up_proj"]}' \
   -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e VLLM_NO_USAGE_STATS=1 -e QWEN_MLA_PREFILL_WS_ROWS=256 -e QWEN_MLA_DECODE_BACKEND=triton -e QWEN_MLA_COMPILE=1 \
   -e CCL_ATL_TRANSPORT=ofi -e FI_TCP_IFACE=lo -e CCL_KVS_IFACE=lo \
   -e CCL_SYCL_ALLREDUCE_SIMPLE_THRESHOLD=4294967296 \
@@ -48,6 +52,7 @@ exec /run/host/usr/bin/podman run --rm --replace --pull never \
   -e CCL_ZE_IPC_EXCHANGE=sockets -e CCL_ENABLE_SYCL_KERNELS=0 -e CCL_ALLREDUCE=ring \
   -e CCL_TOPO_FABRIC_VERTEX_CONNECTION_CHECK=0 -e CCL_SYCL_SMALL_BUFS_HOST=1 \
   -e CCL_TOPO_P2P_ACCESS=0 -e CCL_SYCL_P2P_LEVEL=0 -e TORCH_LLM_ALLREDUCE=1 \
+  -e SYCL_UR_USE_LEVEL_ZERO_V2=0 -e DISABLE_ESIMD_GDN_OUTPROJ=1 -e NEOReadDebugKeys=1 -e EnableDeferBacking=0 \
   -v /home/fra/data/models:/models:ro \
   -v /home/fra/data/kvcache:/kvcache \
   -v "$HERE/plugin:/plugin:ro,Z" \
@@ -63,7 +68,7 @@ exec /run/host/usr/bin/podman run --rm --replace --pull never \
   --trust-remote-code --dtype "$DTYPE" \
   --tensor-parallel-size "$TP" --pipeline-parallel-size "$PP" --disable-custom-all-reduce \
   --gpu-memory-utilization "$GPUMEM" --cpu-offload-gb "$OFFLOAD_GB" --max-model-len "$MAXLEN" \
-  --max-num-seqs "$MAX_SEQS" --max-num-batched-tokens 1024 \
+  --max-num-seqs "$MAX_SEQS" --max-num-batched-tokens "$MAX_BATCHED" \
   --kv-cache-dtype fp8 --mamba-cache-mode align --mamba-ssm-cache-dtype float16 --no-enable-prefix-caching \
   --enforce-eager \
   --limit-mm-per-prompt '{"image":0,"video":0}' \

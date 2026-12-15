@@ -6,12 +6,21 @@
 ## Startup
 ```bash
 cd models/Qwen3.8-27B-GLA-g2-EXL3-4.0bpw
-./run.sh                                    # defaults: GPUMEM=0.85 OFFLOAD_GB=0 TP=2
-GPUMEM=0.80 OFFLOAD_GB=2 ./run.sh           # lower GPUMEM + CPU offload
-GPUMEM=0.75 OFFLOAD_GB=4 ./run.sh           # more aggressive
-TP=1 ZE_AFFINITY_MASK=0 ./run.sh            # single GPU, isolate multi-GPU
-PP=2 TP=1 ZE_AFFINITY_MASK=0,1 ./run.sh     # split 64 layers across 2 GPUs (32 each)
+./run.sh                    # working setup: TP=1 PP=2, GPUMEM=0.83, OFFLOAD_GB=2, MAXLEN=256
+GPUMEM=0.90 ./run.sh        # when the display GPU has >=10.2 GiB free (more KV cache)
+MAXLEN=1024 MAX_SEQS=4 ./run.sh
 ```
+
+## EXL3 int4 path (default ON)
+At load time the plugin folds the Hadamard transforms + suh/svh into W_eff and repacks each
+mul1 trellis layer to oneDNN `int4_gemm_w4a16` (folded in `ops.repack_trellis_weff_int4`,
+~430 GB/s roofline). Dense `lm_head` is repacked to int4, dense `embed_tokens` to per-row int8.
+Env switches: `XPU_EXL3_USE_INT4=0`, `XPU_EXL3_LMHEAD_INT4=0`, `XPU_EXL3_EMBED_INT8=0`,
+`XPU_EXL3_INT4_GS=64`, `XPU_EXL3_LMHEAD_GS=64`.
+Measured: **15.8 tok/s decode** (0.85 tok/s on trellis), ~13.7 tok/s end-to-end, ~8.3 GiB
+weights + ~1.0 GiB KV per PP stage. First request after start pays ~52 s qwen_mla compile JIT.
+Notes: `embed_tokens` is wired via the `vllm__qwen3_5.py` edge patch to use Exl3Config;
+the free-memory startup check fails at `GPUMEM=0.90` if desktop apps hold >1 GiB on GPU1.
 
 ## Plugins
 - `xpu_exl3` — EXL3 trellis quantization (Triton XPU kernel, 4-bit mul1)

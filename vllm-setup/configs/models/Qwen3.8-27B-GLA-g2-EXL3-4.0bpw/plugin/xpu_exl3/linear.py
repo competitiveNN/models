@@ -6,6 +6,8 @@ Triton XPU kernel for the fused dequant-GEMM and torch Hadamard transforms.
 
 from __future__ import annotations
 
+import os
+
 import torch
 
 from vllm.logger import init_logger
@@ -228,6 +230,16 @@ class Exl3LinearMethod(LinearMethodBase):
         compact = suh[[g[0] for g in groups]].contiguous()
         layer.suh = torch.nn.Parameter(compact, requires_grad=False)
 
+        # Optional: re-pack the decoded trellis into oneDNN int4 so the layer
+        # runs through int4_gemm_w4a16 (XPU roofline) instead of the trellis kernel.
+        if os.environ.get("XPU_EXL3_USE_INT4", "1").lower() not in ("0", "false", "no"):
+            if getattr(layer, "exl3_cb", None) == 2:
+                try:
+                    self._convert_to_int4(layer)
+                except Exception as e:
+                    logger.warning("EXL3 %s: int4 repack failed (%s); keeping trellis path",
+                                   self.prefix, e)
+
         try:
             from vllm.config import get_current_vllm_config
 
@@ -247,20 +259,57 @@ class Exl3LinearMethod(LinearMethodBase):
             logger.info("EXL3 %s: profile group_n=%s bits=%d cb=%d",
                         self.prefix, layer.exl3_group_n, self.bits, self.cb)
 
+    def _convert_to_int4(self, layer: torch.nn.Module) -> None:
+        gs = int(os.environ.get("XPU_EXL3_INT4_GS", "64"))
+        trellis = layer.trellis.data
+        device = trellis.device
+        pk, sc = ops.repack_trellis_weff_int4(
+            trellis, layer.suh.data, layer.svh.data, gs, layer.exl3_group_n
+        )
+        pk = pk.to(device) if pk.device != device else pk
+        sc = sc.to(device) if sc.device != device else sc
+        zp = torch.tensor([8], dtype=torch.int8, device=device)
+
+        layer.exl3_int4_w = pk
+        layer.exl3_int4_sc = sc
+        layer.exl3_int4_zp = zp
+        layer.exl3_int4_gs = gs
+
+        # Free the trellis now that int4 weights are materialized.
+        try:
+            del layer._parameters["trellis"]
+        except Exception:
+            pass
+        try:
+            delattr(layer, "trellis")
+        except Exception:
+            pass
+        logger.info("EXL3 %s: repacked trellis -> folded int4 (gs=%d)", self.prefix, gs)
+
     def apply(
         self,
         layer: torch.nn.Module,
         x: torch.Tensor,
         bias: torch.Tensor | None = None,
     ) -> torch.Tensor:
-        out = ops.exl3_linear(
-            x,
-            layer.trellis.data,
-            layer.suh.data,
-            layer.svh.data,
-            layer.exl3_group_n,
-            layer.exl3_cb,
-        )
+        int4_w = getattr(layer, "exl3_int4_w", None)
+        if int4_w is not None:
+            out = ops.apply_int4(
+                x,
+                int4_w,
+                layer.exl3_int4_sc,
+                layer.exl3_int4_zp,
+                layer.exl3_int4_gs,
+            )
+        else:
+            out = ops.exl3_linear(
+                x,
+                layer.trellis.data,
+                layer.suh.data,
+                layer.svh.data,
+                layer.exl3_group_n,
+                layer.exl3_cb,
+            )
         if bias is not None:
             out = out + bias
         return out

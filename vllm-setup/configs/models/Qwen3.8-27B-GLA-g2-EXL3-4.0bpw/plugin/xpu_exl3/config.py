@@ -63,9 +63,18 @@ _ONLINE_EXCLUDE = ("lm_head", "gate", "router", "e_score_correction", "shared_he
 
 def _is_online_excluded(prefix: str) -> bool:
     tail = prefix.rsplit(".", 1)[-1]
-    if any(tail == e or tail.startswith(e) for e in _ONLINE_EXCLUDE):
+    # lm_head is always left unquantized (bf16).
+    if "lm_head" in prefix:
         return True
-    return "lm_head" in prefix
+    # "gate" (MoE router) must be an exact segment, not a prefix of gate_proj.
+    if tail == "gate":
+        return True
+    # Other exclusions: exact or dotted (e.g. router.foo).
+    if tail in ("router", "e_score_correction", "shared_head"):
+        return True
+    if any(tail.startswith(e + ".") for e in ("router", "e_score_correction", "shared_head")):
+        return True
+    return False
 
 
 @register_quantization_config("exl3")
@@ -360,6 +369,16 @@ class Exl3Config(QuantizationConfig):
             return None
 
         if isinstance(layer, (LinearBase, VocabParallelEmbedding)):
+            # Dense embed_tokens: store as per-row int8 to save VRAM on the
+            # first PP stage (checkpoint keeps it dense bf16).
+            if (
+                isinstance(layer, VocabParallelEmbedding)
+                and "embed_tokens" in prefix
+                and os.environ.get("XPU_EXL3_EMBED_INT8", "1").lower()
+                not in ("0", "false", "no")
+            ):
+                from xpu_exl3.dense_int4 import DenseInt8EmbeddingMethod
+                return DenseInt8EmbeddingMethod(prefix)
             # lm_head and other online-quantized layers stay in bf16: the EXL3
             # kernel only supports 4-bit (P=64); lm_head is stored as 6-bit (P=96).
             if _is_online_excluded(prefix):
@@ -369,6 +388,14 @@ class Exl3Config(QuantizationConfig):
                         logger.warning("EXL3: %s -> unquantized (online-excluded)  [%d exl3 / %d bf16]",
                                        prefix, len(_resolved), len(_unresolved))
                     return UnquantizedLinearMethod()
+                if (
+                    isinstance(layer, VocabParallelEmbedding)
+                    and "lm_head" in prefix
+                    and os.environ.get("XPU_EXL3_LMHEAD_INT4", "1").lower()
+                    not in ("0", "false", "no")
+                ):
+                    from xpu_exl3.dense_int4 import DenseInt4Method
+                    return DenseInt4Method(prefix)
                 return None
             if infos is not None:
                 if _DEBUG:
