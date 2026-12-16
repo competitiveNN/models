@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PORT = ROOT / "strata-src/engine/src/q4lite/sycl/port"
-SERVE = PORT / "q4_serve.hpp"
+SERVE = PORT / "q4_serve_sy.hpp"
 MAIN = PORT / "q4_main.cpp"
 FAMILY = ROOT / "strata-src/terminal/strata_control/qwen4_family.py"
 SERVER = ROOT / "strata-src/terminal/serve/server.py"
@@ -44,29 +44,41 @@ class TestEngineHasServeMode(unittest.TestCase):
         text = MAIN.read_text()
         self.assertIn('a == "--serve"', text)
         self.assertIn("o.serve = true", text)
-        self.assertIn("port_serve::ServeCfg", text)
+        self.assertIn("ServeCfg sc;", text)
+        self.assertIn("q4_serve(eng, sc)", text)
 
     def test_the_two_card_flags_are_parsed(self):
         text = MAIN.read_text()
         for flag in ("--split", "--device2", "--tp"):
             self.assertIn(f'a == "{flag}"', text, f"the port does not take {flag}")
 
+    def test_the_ple_io_mode_is_parsed(self):
+        """--ple-io mmap maps the PLE table into RAM; direct reads it with unbuffered SSD reads."""
+        text = MAIN.read_text()
+        self.assertIn('a == "--ple-io"', text, "the port does not take --ple-io")
+        self.assertIn("PleIo::Mmap", text, "the port does not map the table")
+        self.assertIn("io.lock = true", text, "the mapped table is not pinned in RAM")
+
     def test_the_port_has_no_gguf_model_loader(self):
-        """--model takes a .strata build; only the PLE table is a GGUF."""
+        """--model takes a .strata build; --native is its alias, not a GGUF trunk view."""
         text = MAIN.read_text()
         self.assertIn('a == "--model"', text)
         self.assertIn('a == "--ple-gguf"', text)
-        self.assertNotIn('a == "--native"', text, "the port claims a GGUF trunk view it does not have")
+        self.assertIn('a == "--native"', text)
+        self.assertNotIn("GGUF model", text)
 
 
 class TestServerKeepsTheEngineFlags(unittest.TestCase):
     def test_the_two_card_flags_survive_the_argument_filter(self):
         """serve/qwen4_kind.strata_engine_args drops any flag the table does not know."""
         text = FAMILY.read_text()
-        block = re.search(r"STRATA_SERVE_FLAGS = \{.*?\}", text, re.S)
+        block = re.search(r"STRATA_SERVE_FLAGS = .*?STRATA_SERVE_GATED", text, re.S)
         self.assertIsNotNone(block, "the serve flag table is gone")
-        for flag in ('"--split"', '"--device2"', '"--tp"'):
+        for flag in ('"--split"', '"--device2"', '"--tp"', '"--ple-io"'):
             self.assertIn(flag, block.group(0), f"{flag} is not in the serve flag table")
+        ignored = re.search(r"STRATA_SERVE_IGNORED = .*?\(\{(.*?)\}\)", text, re.S)
+        self.assertIsNotNone(ignored, "the ignored-flag set is gone")
+        self.assertNotIn('"--ple-io"', ignored.group(1), "--ple-io is both allowed and ignored")
 
     def test_the_server_starts_the_engine_in_serve_mode(self):
         text = SERVER.read_text()
@@ -94,6 +106,9 @@ class TestLaunchScript(unittest.TestCase):
         self.assertIn("--model", cfg.get("args", []))
         self.assertIn("--ple-gguf", cfg.get("args", []))
         self.assertIn("--max-ctx", cfg.get("args", []))
+        args = cfg.get("args", [])
+        self.assertIn("--ple-io", args, "the run config does not choose the PLE I/O mode")
+        self.assertEqual(args[args.index("--ple-io") + 1], "mmap", "the PLE table is not mapped into RAM")
 
     def test_the_script_never_writes_into_the_model_folder(self):
         """The converter writes <out>/tokenizer; the model's own HF files must stay untouched."""

@@ -1,6 +1,6 @@
-# Qwen4-35B-A3B on 2× Intel Arc Pro B580 — verified results (2026-12-06)
+# Qwen4-35B-A3B on 2x Intel Arc Pro B580 - verified results (2026-12-16)
 
-Upstream: strata-src @ v0.2.28 (`e654c3151`).
+Upstream: strata-src @ v0.2.33 (4f07a6b182), engine 0.1.83.
 Engine: `engine/src/q4lite/sycl/port` (SYCL port of `strata-q4-lite`).
 Model: `~/data/models/strata/Qwen4-35B-A3B-Strata` (Compact / Balanced / Ultra + MTP + PLE-Q4 + Vision).
 Host: Core Ultra 7 265KF, 2× Arc Pro B580 12 GB (dev0 = x16 slot running x8 @ PCIe 4.0, dev1 = x4 @ PCIe 4.0), 64 GB DDR5.
@@ -19,8 +19,10 @@ stale oneAPI 2024.0 toolchain, which rejects `-foffload-fp32-prec-div` and `inte
 At runtime set
 `LD_LIBRARY_PATH=/opt/intel/oneapi/redist/lib:/opt/intel/oneapi/umf/1.2/lib:/opt/intel/oneapi/compiler/2026.2/lib`
 (the umf path is required, else the Level-Zero adapter fails to load and device 1 aborts in the OpenCL
-SVM queue). The AOT link exceeds the 120 s tool timeout; run it detached. The `spir64` JIT build is NOT
-equivalent — it omits `STRATA_XMX_SG16` and is much slower.
+SVM queue; the compiler path is required too, else the UR Level-Zero adapter does not load and the
+engine finds no device: "No device of requested type available"). The AOT link exceeds the 120 s tool
+timeout; run it detached. The `spir64` JIT build is NOT equivalent — it omits `STRATA_XMX_SG16` and is
+much slower.
 
 ## Run
 ```
@@ -28,6 +30,7 @@ equivalent — it omits `STRATA_XMX_SG16` and is much slower.
 ONEAPI_DEVICE_SELECTOR=level_zero:0 STRATA_Q4_RESERVE_MIB=128 \
 strata-q4-lite --model Qwen4-35B-A3B-Compact.strata \
   --ple-gguf Qwen4-35B-A3B-PLE-Q4.gguf \
+  --ple-io mmap \
   --bench-ctx 64,256 --bench-gen 32 --max-tokens 16 --max-ctx 1024 --device 0
 
 # 2 GPU layer split (stage0 [0,20) on dev0, stage1 [20,40)+head on dev1)
@@ -51,7 +54,12 @@ STAT / DONE, GEN in, STOP and QUIT) and serves the OpenAI API.
 ./run-qwen4-35b-2gpu.sh --mode split     # layer split 20/20 (default)
 ./run-qwen4-35b-2gpu.sh --mode tp        # TP=2, expert-parallel
 ./run-qwen4-35b-2gpu.sh --mode single    # one card
+./run-qwen4-35b-2gpu.sh --ctx 64k        # a 64k window (the default is 256k)
 ```
+The run config carries the prefill settings that the measurements above chose: `--ple-io mmap`,
+the chunk (`--max-tokens`: 1024 up to a 64k window, 512 up to 128k, 256 above),
+`STRATA_PROMPT_ATTN_XMX=32` and `STRATA_Q4_PACK_FORCE=1`. Each has an environment override
+(`PLE_IO`, `CHUNK`, `XMX_CELLS`, `PACK`).
 The script checks the engine binary and the model files, converts the model's
 Hugging Face tokenizer into the pack's `tokenizer/` (vocab.json, merges.txt,
 token_type.json) with Strata's own converter (`pre "qwen35"`), writes the run
@@ -63,7 +71,7 @@ Measured through the HTTP API (2× B580, layer split 20, ctx 8192):
 `reasoning_content`, 33 prompt tokens at 111 tok/s prefill and 52 tokens at
 **47.6 tok/s decode** (the split's bench figure is 48.68).
 
-The context window defaults to **262144 (256k)**: `--ctx 64k` / `CTX=65536`
+The context window defaults to **65536 (64k)**; `--ctx 64k` forces it, and `--ctx 256k` gives the long window (at 256k the split reserves 10.15 GiB on card 0 and 9.92 GiB on card 1, so the prefill chunk is smaller).
 for less. The KV/attention state is sized from `--max-ctx`, and at 256k the
 split holds 10.15 GiB on card 0 and 9.92 GiB on card 1 (of 11.93 usable), so
 the whole window is resident on the cards. Measured there: a 10,601-token
@@ -163,6 +171,125 @@ For **TP=2** the exchange is 4× bigger (`I.ye` all-reduce = `4·N·top_k·D` by
 is the dominant TP overhead and it is **asymmetry-bound**: the same all-reduce over two x8 links would
 be ~1.4× faster.
 
+## Prefill: what made it 2x faster (2026-12-09)
+
+Prefill was the weak spot: ~180-250 tok/s at every window. Four changes, each measured on this
+rig (2× B580, layer split 20, Compact, AOT `bmg_g21`, Level Zero backend):
+
+**1. The PLE table must live in RAM (`--ple-io mmap`).** The 10.7 GiB n-gram table sits on the
+pool (a bcachefs on a USB HDD). The default `direct` mode reads it with unbuffered 4 KiB reads,
+so every prefill chunk pays the pool's latency. `mmap` maps the table and faults it in at
+startup (the engine's `PleIoOptions::lock` asks for `mlock`; with `RLIMIT_MEMLOCK=8 MiB` the lock
+fails and the pages stay reclaimable - still 1.7x faster). The flag is new in the port
+(`q4_main.cpp`: `--ple-io mmap|direct`); the server passes it (`STRATA_SERVE_FLAGS`).
+
+| prompt (novel text) | direct | mmap |
+|---|---:|---:|
+| 14,765 tokens | 203.4 tok/s | 468.8 tok/s |
+| 29,735 tokens | 231.5 tok/s | 456.6 tok/s |
+
+A *repetitive* prompt hides the difference (the same n-gram rows come back from the reader's
+row cache): 370.5 tok/s direct vs 492.1 tok/s mmap at 4,593 tokens, where the gain is the other
+three changes below.
+
+**2. A bigger prefill chunk** (the engine's `--max-tokens`; the serve path uses it as the chunk
+size). The routed experts' weights are read once per chunk, so a bigger chunk reads them for
+more tokens: at ctx 8192, 256 → 353, 512 → 375, 1024 → 393, 2048 → 399 tok/s (before the
+attention change). The chunk's activations and the KV cache share the card, so the run script
+picks 1024 up to a 64k window, 512 up to 128k and 256 above that (at 256k a chunk of 1024
+leaves 0.12 GiB free, at 64k it leaves 2.2 GiB).
+
+**3. The prompt attention's chunk size** (`STRATA_PROMPT_ATTN_XMX`). The XMX kernel stages the
+selected KV cells in local memory: 64 cells need 122880 of the 131072 bytes a core has, so one
+work-group at a time. 32 cells (86784 bytes) measured faster: at ctx 8192, chunk 1024:
+64 cells → 391 tok/s, **32 cells → 473 tok/s**, 16 cells → 433 tok/s. The 16-cell mode is new
+in this port (the kernel is templated on the chunk size); the default is unchanged, the run
+config asks for 32.
+
+**4. The packed-S8 GEMM** (`STRATA_Q4_PACK_FORCE=1`) for the dense projections. Packed, the
+trunk's S8_K matrices run on the XMX GEMM (`gemm_s8p_xmx`) for a prefill chunk instead of the
+per-token GEMV: at ctx 8192, 474 → **517 tok/s** and 52.7 → 56.5 decode tok/s. It costs
+0.52 GiB/card (stage 0) and 1.00 GiB (stage 1) of duplicated VRAM.
+
+### The numbers after all four (CLI bench, `--bench-ctx`)
+| ctx | chunk | attention | packed | prefill tok/s | decode tok/s | VRAM/card |
+|---:|---:|---|---|---:|---:|---:|
+| 8192 | 256 | 64 cells | no | 353.5 | 55.5 | 6.09 GiB |
+| 8192 | 1024 | 64 cells | no | 391.1 | 53.5 | 8.64 GiB |
+| 8192 | 1024 | 32 cells | no | 473.0 | 52.8 | 8.63 GiB |
+| 8192 | 1024 | 32 cells | yes | **517.5** | 56.5 | 9.64 GiB |
+| 65536 | 1024 | 32 cells | no | 438.3 | 50.4 | 8.98 GiB |
+| 65536 | 1024 | 32 cells | yes | **473.1** | 55.7 | 9.99 GiB |
+
+### Through the OpenAI API (`run-qwen4-35b-2gpu.sh`, layer split 20)
+| prompt | before | after |
+|---|---:|---:|
+| 4,593 tokens | 370.5 tok/s | 509.0 tok/s |
+| 9,143 tokens | 354.6 tok/s | 490.3 tok/s |
+| 14,765 tokens (novel) | 203.4 tok/s | 500.0 tok/s |
+| 29,735 tokens (novel) | 231.5 tok/s | 468.1 tok/s |
+| 54,277 tokens (novel, 64k server) | - | **440.5 tok/s** (123 s) |
+| 53,594 tokens (novel, 64k server, `scripts/bench-prefill-novel.py`) | - | **469.0 tok/s** (114 s, decode 54.9 tok/s) |
+
+The "before" column is the same rig with `--ple-io direct`, chunk 256, 64-cell attention and no
+packing. Note that the server keeps the KV of the earlier requests: the same 14,765-token prompt
+measures 500 tok/s on a fresh server and ~405 tok/s after ~45k tokens of earlier prompts (the
+attention scans the longer window).
+
+The goal of 2000 tok/s at 64k is still far: 440-470 tok/s is where the port is today. The stage
+profile (`STRATA_Q4_STAGE_PROF=1`, ctx 8192, chunk 1024) puts the time in the routed experts
+(24.6%, the bucket called `moe_merge` also holds the expert GEMMs), the QSA attention (21.0%),
+the gated-delta-net scan (15.2% + 10.1% + 3.9% + 3.6%) and the hyper-connection mix (9.4%).
+
+Read those buckets as **host time between full stream syncs** (`q4_stageprof.hpp:36-43`), not as
+per-kernel times: the `moe_merge` bucket in particular holds the shared-expert down-GEMV, the merge
+itself and the sync overhead. The syncs also depress the absolute rates, so the shares are the only
+comparable numbers - and they are not comparable across an `act_q8` (per-pair GEMV) and a grouped
+run without re-measuring.
+
+**Where the remaining time is (roofline, not guesswork).** The dense trunk's XMX GEMM
+(`gemm_s8p_xmx`) is already at its roofline: ~503 packed matrices and 3.61 TFLOP per 1024-token
+chunk is ~31 ms of XMX time against ~110-117 TFLOPS peak - under 2% of the ~1.98 s that chunk
+costs at 517 tok/s. Do not spend more effort there. The real remaining costs are the routed
+experts (the grouped XMX tile is 16 pairs wide, so the expert weights are re-read ~2.9x; a 32-pair
+tile is the fix) and the GDN scan (chunk-serial, no inter-chunk level).
+
+Also note: `--act-q8` is slower (474 -> 456 tok/s) **not** because of the trunk - at N=1024 the
+trunk path is unchanged - but because `moe_routed()` then sends the routed experts onto the Q8
+dp4a scalar kernels instead of the XMX grouped path.
+
+### Measuring it yourself
+
+`scripts/bench-prefill-novel.py` sends a **novel** (random-word) prompt, so the PLE n-gram
+reader cannot serve it from its row cache - a repetitive prompt flatters the numbers.
+
+```sh
+# terminal 1
+./run-qwen4-35b-2gpu.sh --ctx 64k
+# terminal 2
+python3 scripts/bench-prefill-novel.py --tokens 54000
+```
+
+`--tokens` is the prompt length in *tokens* (the script writes 1/1.57 of that many words).
+The knobs to A/B are environment variables of the run script: `PLE_IO` (`mmap`|`direct`),
+`CHUNK` (the prefill chunk), `XMX_CELLS` (16|32|64) and `PACK` (0|1).
+
+### Reading the profilers (they do not cover the same kernels)
+
+* `STRATA_Q4_STAGE_PROF=1` (host-side, syncs after every stage) gives the *stage* shares:
+  `moe_merge`, `qsa_attention`, `gdn_*`, `hc_mix`, `ple`. Its absolute rates are lower than the
+  server's (the syncs cost speed) - read the shares, not the rates.
+* `STRATA_KPROF=1` prints a per-kernel GPU table (`engine/sycl/include/strata/kprof.hpp`), but
+  it only sees the kernels that go through `strata::kprof::kp()` - that is the QSA family in
+  `engine/sycl/src/kernels/cuda/`. **The port's own kernels do not**: the trunk's XMX GEMM
+  (`launch_s8p_xmx_tn`), the GDN kernels and the MoE kernels are launched through
+  `sy::launch(...)` / `queue::submit(...)` in `engine/src/q4lite/sycl/port/sycl/q4_sy_*.cpp`
+  and are therefore missing from the table. Its "96% qsa_prompt_attn_xmx" line is 96% of the
+  *recorded* kernels, not of the GPU time; the unprofiled remainder shows up as the phase's
+  `gap`. The port's own per-kernel timer needs the `STRATA_SY_PROFILE` build flag
+  (`engine/src/ling32/sycl/ling32_sy.hpp`), which is not in the default build.
+
+
 ## Packed-S8 GEMV (fixed; opt-in)
 `build_packed_s8` now packs **S8_K only**. Packing S6_K was the bug: S6_K decodes as
 `q - 31.5`, but the int8 repack can only hold `q - 32`, a 0.5/weight bias. With S6 excluded,
@@ -171,8 +298,10 @@ Hardware-verified (B580, Compact, `--ids 1,2,3 --gen 8`): unpacked and
 `STRATA_Q4_PACK_FORCE=1` both emit `4 5 31 0 198 1 198 1` on TP=2 and on layer split.
 Re-check on the rig with `scripts/verify_packed_s8.py` (skips when the model is absent).
 Packed S8 remains opt-in (`STRATA_Q4_PACK_FORCE=1`): it duplicates 1.52 GiB/card on TP
-(0.52/1.00 GiB on split) and is not consistently faster (TP decode 36.2 vs 37.1 tok/s;
-split 54.8 vs 50.1 at ctx64, 52.4 vs 53.8 at ctx256).
+(0.52/1.00 GiB on split) and is not consistently faster on *decode* (TP decode 36.2 vs 37.1 tok/s;
+split 54.8 vs 50.1 at ctx64, 52.4 vs 53.8 at ctx256). On a **prefill chunk** it is faster: the
+dense projections then run on the XMX GEMM instead of the per-token GEMV (measured 2026-12-09:
+474 → 517 tok/s and 52.7 → 56.5 decode tok/s at ctx 8192, chunk 1024; see the prefill section).
 
 ## `cudaSetDevice` before the last-streams read must follow the stage
 `prefill_prompt_with_mtp` reads `device_last_streams()` after the final prefill chunk. That pointer is
@@ -203,5 +332,17 @@ device-1 pointer on device 0's queue and abort in `gdn_run(decode)`.
 9. Host USM in one context across every GPU (`strata::sy::host_ctx()`): a host buffer bound to a
    single device's context aborts in the Intel OpenCL driver's SVM enqueue (`enqueue_svm.h:308`)
    as soon as another device's queue touches it.
-10. `--serve`: the port's own server mode (`q4_serve.hpp`), the same line protocol as the upstream
+10. `--serve`: the port's own server mode (`q4_serve_sy.hpp`), the same line protocol as the upstream
     `engine/src/q4lite/q4_serve.hpp`, so `terminal/serve/server.py` serves the OpenAI API over it.
+
+
+## Update 2026-12-16: strata-src v0.2.33
+strata-src is updated to upstream v0.2.33 (engine 0.1.83) and the 2-GPU layer split/TP patches are ported.
+Latest port includes MTP, Vision, Loop, DFlash2, Tier A/B expert placement and the new q4_serve_sy.hpp line-protocol server.
+Loop and DFlash2 are rejected with --split/--tp; MTP works with split (SPEC-CHECK PASS on the smoke prompt).
+Split and TP both match the 1-GPU greedy tokens 4 5 31 0 for --ids 1,2,3 --gen 4.
+
+Measured 2026-12-16: Compact AOT bmg_g21, ple-io mmap, XMX32, PACK1, ctx 8192, chunk 1024, bench-gen 32:
+- single: 384.7 prefill, 51.75 decode tok/s, 11.03 GiB, tier B.
+- split20: 381.9 prefill, 49.23 decode tok/s, 7.76 GiB, tier A.
+- TP=2: 228.5 prefill, 35.13 decode tok/s, 8.04 GiB, tier A.

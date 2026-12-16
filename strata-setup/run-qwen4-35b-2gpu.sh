@@ -32,11 +32,30 @@
 #   TOKENIZER   where the converted tokenizer/ goes (default runs/qwen4-tokenizer/tokenizer);
 #               it is made from the model's HF tokenizer files (vocab.json, merges.txt,
 #               token_type.json, tokenizer.json) the first time, and reused after that
-#   CTX         the context window in tokens (default 262144 = 256k)
+#   CTX         the context window in tokens (default 65536 = 64k for prefill speed: at 256k the KV
+#               pool leaves only ~1.8/2.0 GiB free per card, which caps the prefill chunk and so the
+#               prefill rate. Use --ctx 256k for the long window and accept the smaller chunk)
 #   SPLIT       the layer where stage 1 starts, MODE=split (default 20 of 40 layers)
 #   DEVICE      the first card (default 0), DEVICE2 the second (default 1)
 #   PORT        the HTTP port (default 8095), HOST the bind address (default 127.0.0.1)
 #   API_KEY     the key /v1/* needs (default sk-local-123; empty = no key)
+#   PLE_IO      'mmap' (default) maps the 11 GiB PLE table into RAM at startup; 'direct' uses unbuffered
+#               4 KiB reads (measured on this rig: mmap is 1.7x faster in prefill and 23% in decode on
+#               a novel prompt, because direct mode re-reads the table from the pool)
+#   CHUNK       the prefill chunk (the engine's --max-tokens; default: 2048 up to a 32k window,
+#               1024 above that - the chunk's activations and the KV share the card, and the chunk
+#               is the prefill-speed lever. Measured on this rig at ctx 8192 with the 32-cell XMX
+#               attention: 256 -> 418 tok/s, 512 -> 448, 1024 -> 474, 2048 -> 480 (and 2.4 GiB more
+#               VRAM). The activation cost is ~1.37 MiB per chunk row, so a 256k window only has
+#               room for chunk 1024; a 64k window has room for 2048)
+#   XMX_CELLS   the prompt attention's chunk size in cells (default 32. Measured at ctx 8192, chunk
+#               1024: 64 -> 391 tok/s, 32 -> 473, 16 -> 433. The 64-cell chunk needs 122880 of the
+#               131072 bytes of local memory a core has)
+#   PACK        1 (default) packs the trunk's S8_K matrices so the dense projections run on the XMX
+#               GEMM (0.5-1.0 GiB/card); 0 keeps the plain per-token GEMV. Measured at ctx 8192:
+#               474 -> 517 tok/s and 52.7 -> 56.5 decode tok/s with the packing on
+#   SELECTOR    the SYCL backend selector (default: Level Zero when its adapter enumerates the cards,
+#               else the OpenCL backend; both measured the same on this rig)
 #   CONFIG      where the run config is written (default configs/qwen4-35b-a3b-<mode>-2gpu.json)
 #   LOG         the engine's own log (default runs/qwen4-35b-2gpu-engine.log)
 #   PYTHON      the interpreter that runs the server (default python3)
@@ -48,17 +67,23 @@ MODE="split"
 PORT="${PORT:-8095}"
 HOST="${HOST:-127.0.0.1}"
 API_KEY="${API_KEY:-sk-local-123}"
-CTX="${CTX:-262144}"
+# 64k is the prefill-speed default: at 256k the KV pool leaves only ~1.8/2.0 GiB free per card,
+# which caps the prefill chunk and therefore the prefill rate (measured at ctx 8192: chunk 1024 ->
+# 474 tok/s, chunk 256 -> 418). Use --ctx 256k for the long window and accept the smaller chunk.
+CTX="${CTX:-65536}"
 SPLIT="${SPLIT:-20}"
 DEVICE="${DEVICE:-0}"
 DEVICE2="${DEVICE2:-1}"
+PLE_IO="${PLE_IO:-mmap}"
+XMX_CELLS="${XMX_CELLS:-32}"
+PACK="${PACK:-1}"
 PYTHON="${PYTHON:-python3}"
 BUILD_DIR="${BUILD_DIR:-$ROOT/strata-src/build-q4lite-sycl-2xb580}"
 BIN="${BIN:-$BUILD_DIR/strata-q4-lite}"
 MODEL_DIR="${MODEL_DIR:-$HOME/data/models/strata/Qwen4-35B-A3B-Strata}"
 ENGINE_SRC="${ENGINE_SRC:-$ROOT/strata-src/engine/src/q4lite/sycl/port}"
-DO_BUILD=0
-CONFIG_ONLY=0
+DO_BUILD="${DO_BUILD:-0}"
+CONFIG_ONLY="${CONFIG_ONLY:-0}"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -87,6 +112,32 @@ esac
 if ! [[ "$CTX" =~ ^[0-9]+$ ]] || [ "$CTX" -lt 8 ]; then
   echo "ERROR: bad --ctx value '$CTX' (a number of tokens, or 256k / 64k)" >&2
   exit 2
+fi
+
+# The prefill chunk (--max-tokens) is the prefill-speed lever: the chunk's activations and the KV
+# cache share the card, so the bigger the window the smaller the chunk can be. Measured on this rig
+# (ctx 8192, 32-cell XMX attention): chunk 256 -> 418 tok/s, 512 -> 448, 1024 -> 474, 2048 -> 480
+# (and +2.4 GiB VRAM). The activation cost is ~1.37 MiB per chunk row.
+#
+# At 256k ctx the KV pool alone is ~3.2 GiB/card (10.15/9.92 of 11.93 usable), so the chunk is
+# capped by VRAM, not by speed: chunk 1024 still fits (0.75/0.98 GiB free), 1536+ does not.
+#
+# For maximum prefill speed prefer a smaller window with a big chunk: the split is a sequential
+# pipeline (the two cards never compute at once), so a 2-GPU split buys VRAM capacity, not
+# prefill throughput - one card measured 85.7-115.5 tok/s prefill against the split's 73.2-91.5.
+if [ -z "${CHUNK:-}" ]; then
+  if   [ "$CTX" -le 32768 ];  then CHUNK=2048
+  elif [ "$CTX" -le 65536 ];  then CHUNK=1024
+  elif [ "$CTX" -le 131072 ]; then CHUNK=1024
+  else                           CHUNK=1024
+  fi
+fi
+
+# The PLE table (10.7 GiB) is mapped with --ple-io mmap; the engine asks for it locked in RAM and
+# says it could not ("this program may lock only 0.0 GiB (RLIMIT_MEMLOCK)"), so the pages stay
+# reclaimable and the prompt scan re-faults them. Raise the limit when the box allows it.
+if [ "$(ulimit -l)" != "unlimited" ]; then
+  ulimit -l unlimited 2>/dev/null || true
 fi
 
 # ---- the engine ----------------------------------------------------------------
@@ -152,14 +203,32 @@ print("[qwen4] tokenizer: vocab %d, merges %d, pre %s, specials %s"
 PY
 fi
 
+# ---- the SYCL backend ----------------------------------------------------------
+# The engine prefers the Level Zero backend. The UR Level Zero adapter sometimes enumerates no
+# card at all (the raw Level Zero API still sees them; measured 2026-12-09 on this rig), and then
+# the engine aborts with "No device of requested type available". So: probe, and take the OpenCL
+# backend when Level Zero sees nothing. Both backends measured the same here (370.0 vs 367.5 tok/s
+# prefill at ctx 4096, chunk 256).
+LDPATH="/opt/intel/oneapi/redist/lib:/opt/intel/oneapi/umf/1.2/lib:/opt/intel/oneapi/compiler/2026.2/lib"
+SYCL_LS="/opt/intel/oneapi/compiler/2026.2/bin/sycl-ls"
+if [ -z "${SELECTOR:-}" ]; then
+  SELECTOR="opencl:0;opencl:1"
+  if [ -x "$SYCL_LS" ] && LD_LIBRARY_PATH="$LDPATH" ONEAPI_DEVICE_SELECTOR="level_zero:*" \
+      timeout 30 "$SYCL_LS" 2>/dev/null | grep -q "^\[level_zero"; then
+    SELECTOR="level_zero:0;level_zero:1"
+  else
+    echo "[qwen4] the Level Zero adapter enumerates no device; using the OpenCL backend"
+  fi
+fi
+
 # ---- the run config ------------------------------------------------------------
 CONFIG="${CONFIG:-$ROOT/configs/qwen4-35b-a3b-${MODE}-2gpu.json}"
 LOG="${LOG:-$ROOT/runs/qwen4-35b-2gpu-engine.log}"
 mkdir -p "$(dirname "$CONFIG")" "$(dirname "$LOG")"
 
 export Q4_CFG="$CONFIG" Q4_BIN="$BIN" Q4_MODEL="$MODEL" Q4_PLE="$PLE" Q4_TOKENIZER="$TOKENIZER"
-export Q4_CTX="$CTX" Q4_MODE="$MODE" Q4_SPLIT="$SPLIT" Q4_DEVICE="$DEVICE" Q4_DEVICE2="$DEVICE2"
-export Q4_LOG="$LOG" Q4_MODEL_NAME="qwen4-35b-a3b-compact"
+export Q4_CTX="$CTX" Q4_MODE="$MODE" Q4_SPLIT="$SPLIT" Q4_DEVICE="$DEVICE" Q4_DEVICE2="$DEVICE2" Q4_PLE_IO="$PLE_IO" Q4_CHUNK="$CHUNK"
+export Q4_LOG="$LOG" Q4_MODEL_NAME="qwen4-35b-a3b-compact" Q4_SELECTOR="$SELECTOR" Q4_XMX_CELLS="$XMX_CELLS" Q4_PACK="$PACK"
 
 "$PYTHON" - <<'PY'
 import json, os
@@ -173,14 +242,25 @@ cfg = {
     "log": os.environ["Q4_LOG"],
     "env": {
         "LD_LIBRARY_PATH": "/opt/intel/oneapi/redist/lib:/opt/intel/oneapi/umf/1.2/lib:/opt/intel/oneapi/compiler/2026.2/lib",
-        "ONEAPI_DEVICE_SELECTOR": "level_zero:0;level_zero:1",
+        "ONEAPI_DEVICE_SELECTOR": os.environ["Q4_SELECTOR"],
         "STRATA_Q4_RESERVE_MIB": "128",
+        "STRATA_PROMPT_ATTN_XMX": os.environ["Q4_XMX_CELLS"],
+        "STRATA_Q4_PACK_FORCE": os.environ["Q4_PACK"],
+        # The Xe2 gate: not-0 makes the port set UR_L0_ENABLE_RELAXED_ALLOCATION_LIMITS=1,
+        # SYCL_UR_L0_ENABLE_RELAXED_ALLOCATION_LIMITS=1, ZE_FLAT_DEVICE_HIERARCHY=FLAT and the
+        # STRATA_L32_*_XMX thresholds (16/16/4) it tunes for Battlemage. Compact's 8.6 GiB S4
+        # trunk needs single USM allocations >4 GiB, which Level Zero refuses without them.
+        "STRATA_SY_RELAXED_LIMITS": "1",
+        # docs/INTEL.md: the persistent JIT cache segfaults on Xe2 at the first compile. The AOT
+        # bmg_g21 build has no JIT left, so 0 costs nothing and avoids the class entirely.
+        "SYCL_CACHE_PERSISTENT": "0",
     },
     "args": [
         "--model", os.environ["Q4_MODEL"],
         "--ple-gguf", os.environ["Q4_PLE"],
+        "--ple-io", os.environ["Q4_PLE_IO"],
         "--max-ctx", os.environ["Q4_CTX"],
-        "--max-tokens", "256",
+        "--max-tokens", os.environ["Q4_CHUNK"],
         "--device", os.environ["Q4_DEVICE"],
     ],
 }
