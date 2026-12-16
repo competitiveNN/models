@@ -245,6 +245,7 @@ cfg = {
         "ONEAPI_DEVICE_SELECTOR": os.environ["Q4_SELECTOR"],
         "STRATA_Q4_RESERVE_MIB": "128",
         "STRATA_PROMPT_ATTN_XMX": os.environ["Q4_XMX_CELLS"],
+        "STRATA_PROMPT_ATTN_ESIMD": "0",
         "STRATA_Q4_PACK_FORCE": os.environ["Q4_PACK"],
         # The Xe2 gate: not-0 makes the port set UR_L0_ENABLE_RELAXED_ALLOCATION_LIMITS=1,
         # SYCL_UR_L0_ENABLE_RELAXED_ALLOCATION_LIMITS=1, ZE_FLAT_DEVICE_HIERARCHY=FLAT and the

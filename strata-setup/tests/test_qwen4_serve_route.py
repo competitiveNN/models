@@ -109,6 +109,9 @@ class TestLaunchScript(unittest.TestCase):
         args = cfg.get("args", [])
         self.assertIn("--ple-io", args, "the run config does not choose the PLE I/O mode")
         self.assertEqual(args[args.index("--ple-io") + 1], "mmap", "the PLE table is not mapped into RAM")
+        env = cfg.get("env", {})
+        self.assertEqual(env.get("STRATA_PROMPT_ATTN_XMX"), "32", "the XMX attention cell size is not pinned")
+        self.assertEqual(env.get("STRATA_PROMPT_ATTN_ESIMD"), "0", "ESIMD must be off or it overrides XMX")
 
     def test_the_script_never_writes_into_the_model_folder(self):
         """The converter writes <out>/tokenizer; the model's own HF files must stay untouched."""

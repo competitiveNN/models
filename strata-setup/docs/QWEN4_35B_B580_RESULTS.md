@@ -342,7 +342,8 @@ Latest port includes MTP, Vision, Loop, DFlash2, Tier A/B expert placement and t
 Loop and DFlash2 are rejected with --split/--tp; MTP works with split (SPEC-CHECK PASS on the smoke prompt).
 Split and TP both match the 1-GPU greedy tokens 4 5 31 0 for --ids 1,2,3 --gen 4.
 
-Measured 2026-12-16: Compact AOT bmg_g21, ple-io mmap, XMX32, PACK1, ctx 8192, chunk 1024, bench-gen 32:
-- single: 384.7 prefill, 51.75 decode tok/s, 11.03 GiB, tier B.
-- split20: 381.9 prefill, 49.23 decode tok/s, 7.76 GiB, tier A.
-- TP=2: 228.5 prefill, 35.13 decode tok/s, 8.04 GiB, tier A.
+Measured 2026-12-16: Compact AOT bmg_g21, ple-io mmap, XMX32 (ESIMD=0), PACK1, ctx 8192, chunk 1024, bench-gen 32:
+- single: 463.2 prefill, 51.74 decode tok/s, 11.03 GiB, tier B.
+- split20: 478.3 prefill, 50.99 decode tok/s, 6.95 GiB, tier A.
+- TP=2: 254.6 prefill, 36.26 decode tok/s, 8.04 GiB, tier A.
+- Note: STRATA_PROMPT_ATTN_ESIMD=0 is required for the XMX path (upstream default ESIMD measured ~382 split / ~228 TP prefill). XMX32 beats 16 (439.4) and 64 (396.3) on split prefill.
