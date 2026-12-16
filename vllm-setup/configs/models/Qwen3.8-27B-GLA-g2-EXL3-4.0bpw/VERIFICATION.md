@@ -95,5 +95,8 @@ plugin's GDN align-free/meta-cache patches are essential and already on by defau
   `xpu-smi` engine-util reads 0 on this driver; bandwidth counters N/A (root-only xmxmon still blocked).
   TP2/PP1 now fits after int4+host-embed (1.63/1.65 GiB KV, 188,982 tok cap) but decodes 8.3-8.8 tok/s
   (all-reduce over x4); PP2 stays default.
+  Component microbench (PP2, seq_len=2): EXL3 int4 GEMM 400-428 GB/s (~90-94% peak); MLP ~10.2 ms
+  weight-ideal/stage; MLA decode Triton kernel ~0.42 ms/layer (two launches; host launch 0.05 ms),
+  W_UK bmm 0.169 ms, W_UV bmm 0.024 ms, FP8 KV update 0.124 ms -> full-attention path is the hot spot.
 - Conclusion: remaining ~1.3x gap is the GLA/MLA decode path itself, not int4 GEMM bandwidth or
   config. No config-level knob closes it; a faster hand-written DPAS/SYCL attention kernel is required.
