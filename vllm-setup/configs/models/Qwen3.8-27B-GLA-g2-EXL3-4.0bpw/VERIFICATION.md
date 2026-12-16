@@ -96,8 +96,7 @@ plugin's GDN align-free/meta-cache patches are essential and already on by defau
   TP2/PP1 now fits after int4+host-embed (1.63/1.65 GiB KV, 188,982 tok cap) but decodes 8.3-8.8 tok/s
   (all-reduce over x4); PP2 stays default.
   Component microbench (PP2, seq_len=2): EXL3 int4 GEMM 400-428 GB/s (~90-94% peak); MLP ~10.2 ms
-  weight-ideal/stage; MLA decode Triton kernel ~0.42 ms/layer (two launches; host launch 0.05 ms),
-  MLA decode Triton kernel remains the main attention cost (~0.42-0.52 ms/layer under idle-Kintsugi load).
+  weight-ideal/stage; MLA decode Triton kernel ~0.42 ms/layer (two launches; host launch 0.05 ms).
   Isolated W_UK bmm is only 0.013 ms (earlier 0.169 was measured while the server shared the GPU);
   W_UV bmm 0.024 ms, FP8 KV update 0.124 ms. Custom matvec not needed; removed.
   Negative: skipping stage2 for `num_kv_splits==1` with PyTorch copy/cast measured 1.30 ms/layer vs 0.52 (cast+copy kernels slower than the Triton reduce); reverted.
