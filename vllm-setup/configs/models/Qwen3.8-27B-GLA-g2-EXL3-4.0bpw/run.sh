@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Qwen3.8-27B-GLA-g2-EXL3-4.0bpw server. Knobs: GPUMEM OFFLOAD_GB MAXLEN MAX_SEQS
-#   single-stream: defaults
-#   throughput:    MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 ./run.sh
+#   long context:  defaults (MAXLEN=114000, GPUMEM=0.91, OFFLOAD_GB=2)
+#   throughput:    MAX_SEQS=8 MAXLEN=1024 OFFLOAD_GB=2 GPUMEM=0.90 ./run.sh
 #   EXL3 plugin:   VLLM_PLUGINS="qwen_mla,xpu_exl3" PYTHONPATH=/plugin/site:/plugin
 #   EXL3 int4:     default ON (folded W_eff -> oneDNN int4_gemm_w4a16; lm_head int4; embed int8)
 #                  disable with XPU_EXL3_USE_INT4=0 / XPU_EXL3_LMHEAD_INT4=0 / XPU_EXL3_EMBED_INT8=0
@@ -14,9 +14,9 @@ EDGE="$HERE/../../vllm/patches/edge"
 #   2. lower GPUMEM:       GPUMEM=0.80 OFFLOAD_GB=2 TP=2
 #   3. more offload:       GPUMEM=0.75 OFFLOAD_GB=4 TP=2
 #   4. single GPU:         TP=1 ZE_AFFINITY_MASK=0 B70_WORKER_AFFINITY=0
-GPUMEM="${GPUMEM:-0.83}"
+GPUMEM="${GPUMEM:-0.91}"
 OFFLOAD_GB="${OFFLOAD_GB:-2}"
-MAXLEN="${MAXLEN:-1024}"
+MAXLEN="${MAXLEN:-114000}"
 MAX_SEQS="${MAX_SEQS:-1}"
 MAX_BATCHED="${MAX_BATCHED:-256}"
 TP="${TP:-1}"

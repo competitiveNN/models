@@ -6,9 +6,10 @@
 ## Startup
 ```bash
 cd models/Qwen3.8-27B-GLA-g2-EXL3-4.0bpw
-./run.sh                    # working setup: TP=1 PP=2, GPUMEM=0.83, OFFLOAD_GB=2, MAXLEN=256
-GPUMEM=0.90 ./run.sh        # when the display GPU has >=10.2 GiB free (more KV cache)
-MAXLEN=1024 MAX_SEQS=4 ./run.sh
+./run.sh                    # long-context: TP=1 PP=2, GPUMEM=0.91, OFFLOAD_GB=2, MAXLEN=114000
+                            # KV: 1.86 GiB PP0 / 2.02 GiB PP1 -> 116,076 tokens capacity (1.02x @114k)
+                            # GPUMEM=0.92 fails when GPU1 free <10.43 GiB; use GPUMEM=0.90 MAXLEN=108000 in that case
+MAXLEN=1024 OFFLOAD_GB=2 MAX_SEQS=4 ./run.sh   # faster short-context throughput
 ```
 
 ## EXL3 int4 path (default ON)
@@ -17,10 +18,9 @@ mul1 trellis layer to oneDNN `int4_gemm_w4a16` (folded in `ops.repack_trellis_we
 ~430 GB/s roofline). Dense `lm_head` is repacked to int4, dense `embed_tokens` to per-row int8.
 Env switches: `XPU_EXL3_USE_INT4=0`, `XPU_EXL3_LMHEAD_INT4=0`, `XPU_EXL3_EMBED_INT8=0`,
 `XPU_EXL3_INT4_GS=64`, `XPU_EXL3_LMHEAD_GS=64`.
-Measured: **15.8 tok/s decode** (0.85 tok/s on trellis), ~13.7 tok/s end-to-end, ~8.3 GiB
-weights + ~1.0 GiB KV per PP stage. First request after start pays ~52 s qwen_mla compile JIT.
-Notes: `embed_tokens` is wired via the `vllm__qwen3_5.py` edge patch to use Exl3Config;
-the free-memory startup check fails at `GPUMEM=0.90` if desktop apps hold >1 GiB on GPU1.
+Measured short-context: **15.8 tok/s decode** (0.85 tok/s on trellis), ~13.7 tok/s end-to-end.
+Long-context KV is 1.86 GiB PP0 / 2.02 GiB PP1 (116,076 tokens). First request after start pays ~52 s
+qwen_mla compile JIT. `embed_tokens` is wired via the `vllm__qwen3_5.py` edge patch to use Exl3Config.
 
 ## Plugins
 - `xpu_exl3` — EXL3 trellis quantization (Triton XPU kernel, 4-bit mul1)
