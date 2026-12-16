@@ -20,6 +20,10 @@ OFFLOAD_GB="${OFFLOAD_GB:-2}"
 MAXLEN="${MAXLEN:-78000}"
 MAX_SEQS="${MAX_SEQS:-8}"
 MAX_BATCHED="${MAX_BATCHED:-1664}"
+GDN_META_CACHE="${GDN_META_CACHE:-0}"
+PREFIX_CACHING="${PREFIX_CACHING:-1}"
+TWO_PASS="${TWO_PASS:-1}"
+GDN_BACKEND="${GDN_BACKEND:-}"
 TP="${TP:-1}"
 PP="${PP:-2}"
 DTYPE="${DTYPE:-bfloat16}"
@@ -32,7 +36,7 @@ B70_WORKER_AFFINITY="${B70_WORKER_AFFINITY:-1}"
 if [ "${VLLM_IN_HOST:-0}" != "1" ] && [ -d /run/host ] && command -v systemd-run >/dev/null 2>&1; then
   exec systemd-run --user --collect --quiet --wait --pipe \
     --setenv=VLLM_IN_HOST=1 --setenv=GPUMEM="$GPUMEM" --setenv=OFFLOAD_GB="$OFFLOAD_GB" --setenv=TP="$TP" --setenv=PP="$PP" --setenv=DTYPE="$DTYPE" \
-    --setenv=MAXLEN="$MAXLEN" --setenv=MAX_SEQS="$MAX_SEQS" --setenv=MAX_BATCHED="$MAX_BATCHED" -- "$0" "$@"
+    --setenv=MAXLEN="$MAXLEN" --setenv=MAX_SEQS="$MAX_SEQS" --setenv=MAX_BATCHED="$MAX_BATCHED" --setenv=GDN_META_CACHE="$GDN_META_CACHE" --setenv=PREFIX_CACHING="$PREFIX_CACHING" --setenv=TWO_PASS="$TWO_PASS" --setenv=GDN_BACKEND="$GDN_BACKEND" -- "$0" "$@"
 fi
 
 # Prewarm qwen_mla torch.compile shapes so the first real prompt does not pay ~30-50 s JIT.
@@ -43,13 +47,22 @@ if [ "${VLLM_WARMUP:-1}" = "1" ]; then
       sleep 2
     done
     prompt=$(printf 'w %.0s' $(seq 1 1700))
-    body=$(printf '{"model":"Qwen3.8-GLA-EXL3","prompt":"%s","max_tokens":8,"temperature":0}' "$prompt")
+    body=$(printf '{"model":"Qwen3.8-GLA-EXL3","prompt":"%s","max_tokens":8,"ignore_eos":true,"temperature":0}' "$prompt")
     curl -s -m 300 -o /dev/null -H 'Content-Type: application/json' -d "$body" \
+      http://127.0.0.1:8020/v1/completions
+    short='{"model":"Qwen3.8-GLA-EXL3","prompt":"Hello","max_tokens":8,"ignore_eos":true,"temperature":0}'
+    curl -s -m 300 -o /dev/null -H 'Content-Type: application/json' -d "$short" \
       http://127.0.0.1:8020/v1/completions
   ) >/dev/null 2>&1 &
 fi
 
 IMG=ghcr.io/greglechin/vllm-xpu@sha256:ca166ccbb3fab58de2002f0a982eae12cc4b7d6ba81887c7e582a8a4db875a7a
+if [ "$PREFIX_CACHING" = "1" ]; then
+  PREFIX_ARGS=(--enable-prefix-caching --prefix-cache-retention-interval 6656)
+else
+  PREFIX_ARGS=(--no-enable-prefix-caching)
+fi
+if [ -n "$GDN_BACKEND" ]; then GDN_ARGS=(--gdn-prefill-backend "$GDN_BACKEND"); else GDN_ARGS=(); fi
 exec /run/host/usr/bin/podman run --rm --replace --pull never \
   --name vllm-gla-real --network host --ipc host \
   --device /dev/dri \
@@ -58,7 +71,7 @@ exec /run/host/usr/bin/podman run --rm --replace --pull never \
   -e ZE_AFFINITY_MASK=0,1 -e B70_WORKER_AFFINITY="$B70_WORKER_AFFINITY"   -e VLLM_PLUGINS="qwen_mla,xpu_exl3" \
   -e PYTHONPATH=/plugin/site:/plugin \
   -e XPU_EXL3_PACKED_MAPPING='{"qkv_proj":["q_proj","k_proj","v_proj"],"gate_up_proj":["gate_proj","up_proj"]}' \
-  -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e VLLM_NO_USAGE_STATS=1 -e QWEN_MLA_PREFILL_WS_ROWS=4096 -e QWEN_MLA_DECODE_BACKEND=triton -e QWEN_MLA_COMPILE=1 \
+  -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e VLLM_NO_USAGE_STATS=1 -e QWEN_MLA_PREFILL_WS_ROWS=4096 -e QWEN_MLA_DECODE_BACKEND=triton -e QWEN_MLA_COMPILE=1 -e QWEN_MLA_GDN_META_CACHE="$GDN_META_CACHE" -e QWEN_MLA_TWO_PASS="$TWO_PASS" \
   -e CCL_ATL_TRANSPORT=ofi -e FI_TCP_IFACE=lo -e CCL_KVS_IFACE=lo \
   -e CCL_SYCL_ALLREDUCE_SIMPLE_THRESHOLD=4294967296 \
   -e CCL_SYCL_REDUCE_SCATTER_SIMPLE_THRESHOLD=4294967296 \
@@ -85,7 +98,8 @@ exec /run/host/usr/bin/podman run --rm --replace --pull never \
   --gpu-memory-utilization "$GPUMEM" --cpu-offload-gb "$OFFLOAD_GB" --max-model-len "$MAXLEN" \
   --max-num-seqs "$MAX_SEQS" --max-num-batched-tokens "$MAX_BATCHED" \
   --kv-cache-dtype fp8 --mamba-cache-mode align --mamba-ssm-cache-dtype float16 \
-  --enable-prefix-caching --prefix-cache-retention-interval 6656 \
+  "${PREFIX_ARGS[@]}" \
+  "${GDN_ARGS[@]}" \
   --enable-chunked-prefill --long-prefill-token-threshold 4096 \
   --enforce-eager \
   --limit-mm-per-prompt '{"image":0,"video":0}' \

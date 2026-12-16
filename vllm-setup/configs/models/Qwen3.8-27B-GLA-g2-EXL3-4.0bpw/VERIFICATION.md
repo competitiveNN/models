@@ -81,3 +81,15 @@ per-module compile (`QWEN_MLA_COMPILE=1`) remains the only compile win (+~5%).
 ## Plugin GDN patches disabled (negative, 2026-12-13)
 `QWEN_MLA_ALIGN_FREE=0 QWEN_MLA_GDN_META_CACHE=0` at zero offload: **7.6 tok/s** vs 13.4 — the
 plugin's GDN align-free/meta-cache patches are essential and already on by default. Not a lever.
+
+## 2026-12-16 PP2-EXL3-int4 decode audit (GPUMEM=0.91, MAXLEN=78000, MAX_SEQS=8)
+- Measured: 14.8 tok/s single-stream decode; warm prefill 1.4-1.9k tok/s (AWQ ~1.35k).
+- Effective weight traffic: 13.24 GiB/token x 14.8 tok/s = ~210 GB/s vs B580 456 GB/s peak (~46%,
+  not bandwidth-saturated). AWQ 19.7 tok/s with ~21.4 GiB = ~453 GB/s, i.e. AWQ is bandwidth-bound.
+- xmxmon unavailable this run (`dev.xe.observation_paranoid=1`, needs root); prior xmxmon evidence
+  still applies: GLA Triton emits no DPAS/XMX and FlashInfer decode is CUDA-only.
+- Knobs tested in this config: `QWEN_MLA_GDN_META_CACHE=1` 14.9 (no gain); `--gdn-prefill-backend sycl`
+  14.4-14.7 (no gain); prefix caching off 15.2-15.4 (+3% but loses prefix reuse and warns on
+  block_size=78000, so kept on); `QWEN_MLA_TWO_PASS=0` crashes (`dot` K>=32 assertion) — must stay 1.
+- Conclusion: remaining ~1.3x gap is the GLA/MLA decode path itself, not int4 GEMM bandwidth or
+  config. No config-level knob closes it; a faster hand-written DPAS/SYCL attention kernel is required.
