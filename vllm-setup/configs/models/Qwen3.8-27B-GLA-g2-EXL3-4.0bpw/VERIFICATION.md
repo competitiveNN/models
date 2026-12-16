@@ -91,5 +91,7 @@ plugin's GDN align-free/meta-cache patches are essential and already on by defau
 - Knobs tested in this config: `QWEN_MLA_GDN_META_CACHE=1` 14.9 (no gain); `--gdn-prefill-backend sycl`
   14.4-14.7 (no gain); prefix caching off 15.2-15.4 (+3% but loses prefix reuse and warns on
   block_size=78000, so kept on); `QWEN_MLA_TWO_PASS=0` crashes (`dot` K>=32 assertion) — must stay 1.
+  Legacy V1 runner (`VLLM_USE_V2_MODEL_RUNNER=0`) 12.5-12.8 tok/s vs V2 14.8 (slower).
+  `xpu-smi` engine-util reads 0 on this driver; bandwidth counters N/A (root-only xmxmon still blocked).
 - Conclusion: remaining ~1.3x gap is the GLA/MLA decode path itself, not int4 GEMM bandwidth or
   config. No config-level knob closes it; a faster hand-written DPAS/SYCL attention kernel is required.
