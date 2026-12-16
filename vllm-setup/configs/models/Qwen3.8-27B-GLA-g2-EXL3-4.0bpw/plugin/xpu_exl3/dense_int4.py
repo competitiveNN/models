@@ -137,11 +137,12 @@ class DenseInt8EmbeddingMethod(QuantizeMethodBase):
             s = (wc.abs().amax(dim=1, keepdim=True).clamp(min=1e-8) / 127.0)
             q[b:e] = torch.round(wc / s).clamp(-127, 127).to(torch.int8)
             sc[b:e] = s.squeeze(1).to(torch.float16)
-        q = q.contiguous()
-        sc = sc.contiguous()
+        q = q.contiguous().cpu()
+        sc = sc.contiguous().cpu()
         layer.exl3_i8_q = q
         layer.exl3_i8_scale = sc
         layer.exl3_out_dtype = w.dtype
+        layer.exl3_embed_device = device
         try:
             del layer._parameters["weight"]
         except Exception:
@@ -164,7 +165,8 @@ class DenseInt8EmbeddingMethod(QuantizeMethodBase):
             return UnquantizedEmbeddingMethod.embedding(self, layer, input_)
         shape = input_.shape
         ids = input_.reshape(-1)
-        rows = q[ids].float()
-        sc = layer.exl3_i8_scale[ids].float()
-        out = (rows * sc[:, None]).to(layer.exl3_out_dtype)
+        ids_cpu = ids.cpu()
+        rows = q[ids_cpu].float()
+        sc = layer.exl3_i8_scale[ids_cpu].float()
+        out = (rows * sc[:, None]).to(dtype=layer.exl3_out_dtype, device=layer.exl3_embed_device)
         return out.reshape(*shape, q.shape[1])
