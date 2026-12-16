@@ -99,5 +99,6 @@ plugin's GDN align-free/meta-cache patches are essential and already on by defau
   weight-ideal/stage; MLA decode Triton kernel ~0.42 ms/layer (two launches; host launch 0.05 ms),
   W_UK bmm 0.169 ms, W_UV bmm 0.024 ms, FP8 KV update 0.124 ms -> full-attention path is the hot spot.
   Negative: skipping stage2 for `num_kv_splits==1` with PyTorch copy/cast measured 1.30 ms/layer vs 0.52 (cast+copy kernels slower than the Triton reduce); reverted.
+  Negative: fused single-split direct-store Triton path was bit-identical (diff 0.0) but timed 0.58-0.73 ms/layer vs 0.47-0.73 baseline (no consistent gain under GPUn1 load); reverted.
 - Conclusion: remaining ~1.3x gap is the GLA/MLA decode path itself, not int4 GEMM bandwidth or
   config. No config-level knob closes it; a faster hand-written DPAS/SYCL attention kernel is required.
