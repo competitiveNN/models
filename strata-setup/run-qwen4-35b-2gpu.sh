@@ -114,13 +114,19 @@ if ! [[ "$CTX" =~ ^[0-9]+$ ]] || [ "$CTX" -lt 8 ]; then
   exit 2
 fi
 
+# Long windows use int8 KV by default: it halves the KV pool (~1.6 GiB/card saved at 256k) and
+# lets a 2048-token prefill chunk fit; STRATA_Q4_KV_INT8=0 disables it, KV_INT8=1 forces it.
+if [ -z "${KV_INT8:-}" ]; then
+  if [ "$CTX" -gt 131072 ]; then KV_INT8=1; else KV_INT8=0; fi
+fi
+
 # The prefill chunk (--max-tokens) is the prefill-speed lever: the chunk's activations and the KV
 # cache share the card, so the bigger the window the smaller the chunk can be. Measured on this rig
 # (ctx 8192, 32-cell XMX attention): chunk 256 -> 418 tok/s, 512 -> 448, 1024 -> 474, 2048 -> 480
 # (and +2.4 GiB VRAM). The activation cost is ~1.37 MiB per chunk row.
 #
-# At 256k ctx the KV pool alone is ~3.2 GiB/card (10.15/9.92 of 11.93 usable), so the chunk is
-# capped by VRAM, not by speed: chunk 1024 still fits (0.75/0.98 GiB free), 1536+ does not.
+# At 256k the fp16 KV pool is ~3.2 GiB/card; int8 halves it (~1.6 GiB saved), so the default chunk
+# at 256k is 2048 with int8 KV (chunk 1024 remains for fp16 and shorter windows).
 #
 # For maximum prefill speed prefer a smaller window with a big chunk: the split is a sequential
 # pipeline (the two cards never compute at once), so a 2-GPU split buys VRAM capacity, not
@@ -129,6 +135,7 @@ if [ -z "${CHUNK:-}" ]; then
   if   [ "$CTX" -le 32768 ];  then CHUNK=2048
   elif [ "$CTX" -le 65536 ];  then CHUNK=1024
   elif [ "$CTX" -le 131072 ]; then CHUNK=1024
+  elif [ "$KV_INT8" = "1" ];  then CHUNK=2048
   else                           CHUNK=1024
   fi
 fi
@@ -227,7 +234,7 @@ LOG="${LOG:-$ROOT/runs/qwen4-35b-2gpu-engine.log}"
 mkdir -p "$(dirname "$CONFIG")" "$(dirname "$LOG")"
 
 export Q4_CFG="$CONFIG" Q4_BIN="$BIN" Q4_MODEL="$MODEL" Q4_PLE="$PLE" Q4_TOKENIZER="$TOKENIZER"
-export Q4_CTX="$CTX" Q4_MODE="$MODE" Q4_SPLIT="$SPLIT" Q4_DEVICE="$DEVICE" Q4_DEVICE2="$DEVICE2" Q4_PLE_IO="$PLE_IO" Q4_CHUNK="$CHUNK"
+export Q4_CTX="$CTX" Q4_MODE="$MODE" Q4_SPLIT="$SPLIT" Q4_DEVICE="$DEVICE" Q4_DEVICE2="$DEVICE2" Q4_PLE_IO="$PLE_IO" Q4_CHUNK="$CHUNK" Q4_KV_INT8="$KV_INT8"
 export Q4_LOG="$LOG" Q4_MODEL_NAME="qwen4-35b-a3b-compact" Q4_SELECTOR="$SELECTOR" Q4_XMX_CELLS="$XMX_CELLS" Q4_PACK="$PACK"
 
 "$PYTHON" - <<'PY'
@@ -246,6 +253,7 @@ cfg = {
         "STRATA_Q4_RESERVE_MIB": "128",
         "STRATA_PROMPT_ATTN_XMX": os.environ["Q4_XMX_CELLS"],
         "STRATA_PROMPT_ATTN_ESIMD": "0",
+        "STRATA_Q4_KV_INT8": os.environ["Q4_KV_INT8"],
         "STRATA_Q4_PACK_FORCE": os.environ["Q4_PACK"],
         # The Xe2 gate: not-0 makes the port set UR_L0_ENABLE_RELAXED_ALLOCATION_LIMITS=1,
         # SYCL_UR_L0_ENABLE_RELAXED_ALLOCATION_LIMITS=1, ZE_FLAT_DEVICE_HIERARCHY=FLAT and the

@@ -95,6 +95,13 @@ class TestLaunchScript(unittest.TestCase):
         self.assertIn("qwen35", text, "the tokenizer is not made with the Qwen pre-tokenizer")
         self.assertIn("qwen4exp_q4_lite", text, "the run config does not name the Qwen4 shape")
 
+    def test_long_context_uses_int8_kv_and_larger_chunk(self):
+        """256k windows use int8 KV (half the pool) and a 2048-token prefill chunk."""
+        text = SCRIPT.read_text()
+        self.assertIn("KV_INT8", text)
+        self.assertIn('"STRATA_Q4_KV_INT8"', text)
+        self.assertIn("CHUNK=2048", text)
+
     def test_the_generated_config_matches_the_engine(self):
         """A generated config (not committed: it holds absolute paths) must name the engine's own flags."""
         generated = sorted((ROOT / "configs").glob("qwen4-35b-a3b-*-2gpu.json"))

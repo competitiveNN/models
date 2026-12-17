@@ -71,11 +71,25 @@ Measured through the HTTP API (2× B580, layer split 20, ctx 8192):
 `reasoning_content`, 33 prompt tokens at 111 tok/s prefill and 52 tokens at
 **47.6 tok/s decode** (the split's bench figure is 48.68).
 
-The context window defaults to **65536 (64k)**; `--ctx 64k` forces it, and `--ctx 256k` gives the long window (at 256k the split reserves 10.15 GiB on card 0 and 9.92 GiB on card 1, so the prefill chunk is smaller).
-for less. The KV/attention state is sized from `--max-ctx`, and at 256k the
-split holds 10.15 GiB on card 0 and 9.92 GiB on card 1 (of 11.93 usable), so
-the whole window is resident on the cards. Measured there: a 10,601-token
-prompt prefilled at 338 tok/s and decoded at 52 tok/s, with a correct answer.
+The context window defaults to **65536 (64k)**; `--ctx 64k` forces it and
+`--ctx 256k` gives the long window. The KV/attention state is sized from
+`--max-ctx`, and the runtime VRAM reserve is now estimated **per stage** from the
+layers each card actually holds, so a split no longer reserves the full 40-layer
+model and the window is not spuriously clamped. At 256k the split holds 10.15 GiB
+on card 0 and 9.92 GiB on card 1 (of 11.93 usable), so the whole window is
+resident on the cards. Measured there: a 10,601-token prompt prefilled at
+338 tok/s and decoded at 52 tok/s, with a correct answer.
+
+**int8 KV (`STRATA_Q4_KV_INT8`).** For long windows the run script turns this on
+by default (ctx > 128k) and widens the prefill chunk to 2048. It stores the QSA
+K/V pools as int8 codes with one fp16 scale per 64 values (per cell, per KV head)
+instead of fp16, halving the KV pool (about 1.6 GiB/card saved at 256k) so a
+2048-token chunk fits where fp16 only allowed 1024. Only storage changes: the
+gathered cells are dequantized into the same fp16 scratch the attention kernels
+already read, so `qsa_attend` and the native adapter are untouched; `head_dim`
+must be a multiple of 64. The serve-route test asserts the launcher sets
+`STRATA_Q4_KV_INT8` for long windows; end-to-end 256k throughput with int8 KV is
+pending a GPU run.
 
 There is **no GGUF model loader** in the SYCL port: `--model` takes a `.strata`
 build and `--ple-gguf` the PLE n-gram table. The Unsloth GGUF route (UD-IQ3_XXS
@@ -196,8 +210,8 @@ three changes below.
 size). The routed experts' weights are read once per chunk, so a bigger chunk reads them for
 more tokens: at ctx 8192, 256 → 353, 512 → 375, 1024 → 393, 2048 → 399 tok/s (before the
 attention change). The chunk's activations and the KV cache share the card, so the run script
-picks 1024 up to a 64k window, 512 up to 128k and 256 above that (at 256k a chunk of 1024
-leaves 0.12 GiB free, at 64k it leaves 2.2 GiB).
+pairs the chunk with the window: 2048 up to 32k, 1024 up to 128k, and at 256k 2048 with int8 KV
+(or 1024 with fp16 KV, which leaves only ~0.12 GiB free).
 
 **3. The prompt attention's chunk size** (`STRATA_PROMPT_ATTN_XMX`). The XMX kernel stages the
 selected KV cells in local memory: 64 cells need 122880 of the 131072 bytes a core has, so one
@@ -334,6 +348,10 @@ device-1 pointer on device 0's queue and abort in `gdn_run(decode)`.
    as soon as another device's queue touches it.
 10. `--serve`: the port's own server mode (`q4_serve_sy.hpp`), the same line protocol as the upstream
     `engine/src/q4lite/q4_serve.hpp`, so `terminal/serve/server.py` serves the OpenAI API over it.
+11. int8 KV (`STRATA_Q4_KV_INT8`): QSA K/V pools stored as int8 codes + one fp16 scale per 64 values
+    (`kv_q8` kernels), halving the KV pool; `AttnState.k_q/v_q/k_scale/v_scale`, gated on `head_dim % 64`.
+12. Per-stage runtime VRAM reserve: `Q4Engine::estimate_runtime_vram_bytes(cfg, opt, layer_lo, layer_hi)`
+    sizes a split/TP stage from its owned layers; `q4_main` clamps/reserves on the per-stage worst case.
 
 
 ## Update 2026-12-16: strata-src v0.2.33
@@ -347,3 +365,11 @@ Measured 2026-12-16: Compact AOT bmg_g21, ple-io mmap, XMX32 (ESIMD=0), PACK1, c
 - split20: 478.3 prefill, 50.99 decode tok/s, 6.95 GiB, tier A.
 - TP=2: 254.6 prefill, 36.26 decode tok/s, 8.04 GiB, tier A.
 - Note: STRATA_PROMPT_ATTN_ESIMD=0 is required for the XMX path (upstream default ESIMD measured ~382 split / ~228 TP prefill). XMX32 beats 16 (439.4) and 64 (396.3) on split prefill.
+
+## Update 2026-12-17: int8 KV + per-stage VRAM reserve for 256k
+The QSA K/V pools can be stored as int8 (`STRATA_Q4_KV_INT8=1`, int8 codes + one fp16 scale per 64
+values), halving the KV pool (~1.6 GiB/card at 256k) so a 2048-token prefill chunk fits; the run
+script enables it by default above 128k. The runtime VRAM reserve is now estimated per stage from the
+layers each card owns, so a split/TP run no longer clamps the window to the full-model requirement.
+Both changes are in the engine (`q4_attn`, `q4_engine`, `q4_main`, `q4_sy_attn`, `q4_mixers_fn`) and
+guarded by the serve-route config test; end-to-end 256k throughput with int8 KV is pending a GPU run.
