@@ -1,6 +1,6 @@
 # Intel Arc B580 — real-engine validation status
 
-_Last updated 2026-12-06. Figures come from measured engine runs; per-run breakdown and
+_Last updated 2026-12-18. Figures come from measured engine runs; per-run breakdown and
 reproduction commands: `QWEN4_35B_B580_RESULTS.md` (Qwen4-35B-A3B, SYCL AOT) and
 `runs/` artifacts. Pre-fix history is summarised in §History._
 
@@ -23,6 +23,17 @@ Real-engine inference runs on 1 and 2 GPUs, is lossless under layer split, TP=2 
 | 64k prefill (IQ3_XXS 72B, PP=2) | ≥ 1400 tok/s | ~1000–1212 tok/s | FAIL (bandwidth-bound) |
 | Losslessness (split / TP=2 / MTP) | exact tokens | PASS | PASS |
 | Verify-window stability | no device loss | 5 s TDR limit; mitigations in `tdr-mitigation.md` | PARTIAL |
+
+### 2026-12-18 update (Qwen4-35B prefill/decode ceiling, G0)
+
+CLI bench (not HTTP) on the 2× B580, Compact split20, ctx 8192: prefill **~520–528 tok/s**,
+decode **~54 tok/s** (see `G0_ROOFLINE_QWEN4_PREFILL.md`, `runs/bench-qwen4-*.json`). The 4000
+tok/s prefill target is unreachable by configuration — ~7.6× short, multi-bottleneck
+(MoE 22%, attention 21%, GDN 31%, hyper-connections 16% of prefill), with routed experts
+~20× off their compute roofline (underfilled grouped-expert tiles). `xmxmon` shows decode is
+latency-bound, not DRAM-bandwidth-bound (mean ~20 GB/s, GPU_BUSY ~30%). The Balanced repack is
+slower single-GPU and has the opposite chunk optimum (smaller is faster) because it keeps
+~11.5 GiB of experts in host RAM streamed over PCIe. No G3 claim.
 
 MTP (`--mtp ... --spec 2`) adds 1.56× (1-GPU) / 1.69× (2-GPU split) and stays lossless.
 
