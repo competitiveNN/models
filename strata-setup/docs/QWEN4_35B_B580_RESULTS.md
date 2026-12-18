@@ -209,7 +209,7 @@ three changes below.
 **2. A bigger prefill chunk** (the engine's `--max-tokens`; the serve path uses it as the chunk
 size). The routed experts' weights are read once per chunk, so a bigger chunk reads them for
 more tokens: at ctx 8192, 256 → 353, 512 → 375, 1024 → 393, 2048 → 399 tok/s (before the
-attention change). The chunk's activations and the KV cache share the card, so the run script
+attention change). **This holds for the Compact repack only.** The Balanced repack keeps ~11.5 GiB of experts in pinned host memory and re-streams them per layer, so there a *smaller* chunk is faster (Balanced split20: 1024→291, 512→429, ~320→454 tok/s). The chunk is not a universal "bigger is better" knob; the repack's expert placement sets the optimum. The chunk's activations and the KV cache share the card, so the run script
 pairs the chunk with the window: 2048 up to 32k, 1024 up to 128k, and at 256k 2048 with int8 KV
 (or 1024 with fp16 KV, which leaves only ~0.12 GiB free).
 
@@ -250,7 +250,28 @@ packing. Note that the server keeps the KV of the earlier requests: the same 14,
 measures 500 tok/s on a fresh server and ~405 tok/s after ~45k tokens of earlier prompts (the
 attention scans the longer window).
 
-The goal of 2000 tok/s at 64k is still far: 440-470 tok/s is where the port is today. The stage
+### Which repack the 470-520 numbers are, and the Balanced gap
+
+The CLI-bench table above is the **Compact** repack (`Qwen4-35B-A3B-Compact.strata`). It is the fastest layout for this rig and the source of the ~470-520 tok/s figures. The **Balanced** repack (`Qwen4-35B-A3B-Balanced.strata`) is a wider layout that leaves ~69% of its routed-expert bytes in pinned host memory, and it is much slower — the difference is expert placement, not the port.
+
+Same rig, same command (`--bench-ctx 8192 --bench-gen 32 --max-tokens N --max-ctx 8192`, PLE mmap, 32-cell prompt attn, `STRATA_Q4_RESERVE_MIB=128`), measured 2026-12-18:
+
+| config | prefill tok/s | decode tok/s | expert placement (from the load line) |
+|---|---:|---:|---|
+| Compact, 1 GPU, chunk 1024 | 496.3 | 55.2 | 8622 VRAM / 1090 host, 3.7 MiB/tok |
+| Compact, split20, chunk 2048 | 528.3 | 53.5 | - |
+| Balanced, 1 GPU, chunk 1024 | 69.1 | 22.0 | 3180 VRAM / 7060 host, **203.6 MiB/tok** |
+| Balanced, split20, chunk 1024 | 291.7 | 46.9 | 4591 VRAM / 529 host, 2.4 MiB/tok |
+| Balanced, split20, chunk 2048 | 130.1 | 30.0 | 529 host -> cliff |
+| Balanced, split20, chunk 4096 | 46.3 | 15.3 | 529 host -> cliff |
+
+Root cause: the Balanced repack keeps ~11.5 GiB of expert weights in pinned host memory. Every prefill chunk streams them over PCIe (~12.5 GB/s dev0), so prefill is bandwidth-bound at ~200 MiB/tok. `--split 20` gives stage1 its own expert pool and moves ~4591 experts onto the cards, recovering ~4x (291 tok/s at chunk 1024). The chunk "large-N cliff" (1024→2048→4096) is an artifact of that host-resident expert stream, not attention scaling: Compact has no cliff.
+
+Two knobs that do NOT work as expected: `--expert-frac F` only sets the non-elastic expert pool (q4_main.cpp:699) and is ignored on the default elastic path; `--vram-budget` replaces, not adds to, the free-memory-based prefix, so 0.90 cap left only 0.90 GiB of experts. Keep experts on the card via `--split` or a lower `--vram-reserve-mib`.
+
+`--prefill-pipe r` (layer-major pipeline, release-notes-0.2.7) is in `engine/src/prefill/prefill.cpp` (Ling/Flash-Next server) and is NOT in the q4-lite bench path, so it was not testable here; the built q4-lite binary is also older than its source (`--prefill-yield-tokens` is in source but not the binary).
+
+### The goal of 2000 tok/s at 64k is still far: 440-470 tok/s is where the port is today. The stage
 profile (`STRATA_Q4_STAGE_PROF=1`, ctx 8192, chunk 1024) puts the time in the routed experts
 (24.6%, the bucket called `moe_merge` also holds the expert GEMMs), the QSA attention (21.0%),
 the gated-delta-net scan (15.2% + 10.1% + 3.9% + 3.6%) and the hyper-connection mix (9.4%).
