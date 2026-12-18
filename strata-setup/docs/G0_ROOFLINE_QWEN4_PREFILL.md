@@ -109,3 +109,16 @@ not streaming).
   `moe_routed`); memory: `qwen4-prefill-stageprofile-compact-split20.md`.
 - Chunk sweep (Compact vs Balanced, opposite optima): `qwen4-chunk-optimum-per-repack.md`.
 - Expert placement root cause: `qwen4-compact-vs-balanced-reconciliation.md`.
+## A/B: XMX vs scalar routed-expert path (Compact split20, chunk 2048)
+
+| Q4_MOE_XMX | prefill tok/s | decode tok/s |
+|---|---:|---:|
+| 1 (XMX grouped, on) | **528.4** | 52.7 |
+| 0 (scalar grouped) | 370.2 | 54.0 |
+
+The XMX grouped-expert path is 1.43× faster than scalar and is correctly active
+(the `min_avg=4` gate passes at P/n_exp=64 for chunk 2048). Disabling XMX costs 158 tok/s,
+confirming the expert kernel is a material cost and the right optimization target. The ~20×
+off-roofline figure is the XMX kernel's own efficiency (sparse grouped, 16-pair tiles), not a
+wrong-path selection. A 32-pair tile would halve the tile count but the Xe2 joint-matrix is
+8×16×16 (16-pair M) — it is a structural kernel rework, not a flag; A/B it before keeping.
