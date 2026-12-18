@@ -705,8 +705,9 @@ def main():
     # Cache type defaults: CLI > fork profile > [beellama] config. The kvarn*
     # types exist only in the beellama build, so another image (plain
     # llama.cpp, the Torchit1 fork) must not inherit them.
-    cache_type_k = (args.ctk or str((profile or {}).get("cache_type_k", "")) or str(bee_cfg.get("cache_type_k", ""))).strip()
-    cache_type_v = (args.ctv or str((profile or {}).get("cache_type_v", "")) or str(bee_cfg.get("cache_type_v", ""))).strip()
+    is_bee = "beellama" in image or "bee" in image
+    cache_type_k = (args.ctk or str((profile or {}).get("cache_type_k", "")) or (str(bee_cfg.get("cache_type_k", "")) if is_bee else "")).strip()
+    cache_type_v = (args.ctv or str((profile or {}).get("cache_type_v", "")) or (str(bee_cfg.get("cache_type_v", "")) if is_bee else "")).strip()
 
     # Detect user-supplied --load-mode in extra args to override the default
     load_mode = "auto"
