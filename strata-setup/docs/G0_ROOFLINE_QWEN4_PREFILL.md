@@ -18,10 +18,16 @@ configuration sweep" the plan predicted. The roof says a representation change i
 | Balanced, split20, chunk 320 | 454 | 55 | ~529 host-resident (PCIe) |
 | Balanced, split20, chunk 1024 | 292 | 47 | ~529 host-resident (PCIe) |
 
+Compact split20 chunk curve (ctx 8192): 1024→521, 1536→525, **2048→529, 2560→536, 3072→531**,
+3584→529, **4096→417** (a -21% cliff at 4096, MoE-dominated: the `moe_merge` bucket jumps to
+39.8% vs ~22% at 2048 — a superlinear expert cost at P=32768 pairs). Sweet spot is 2048–3072 (~530).
+The 4096 cliff is new: it corrects any assumption that Compact is flat to 4096. `STRATA_Q4_MOE_1PASS`
+on/off makes no difference; the cliff is the grouped-expert kernel's tile/grid behavior at 32768 pairs.
+
 The Balanced repack's ceiling is its host-resident experts (PCIe ~200 MiB/tok); split20 moves most onto the
 cards but the residual host experts still cap it well below Compact. Note the **opposite chunk optimum**:
 Balanced prefers small chunks (~320, 454 tok/s) because it re-streams host-resident experts per layer and
-smaller chunks let the split pipeline overlap the PCIe reads; Compact prefers large chunks (~2048, 528).
+smaller chunks let the split pipeline overlap the PCIe reads; Compact prefers large chunks (~2048, 529).
 `scripts/bench-qwen4.py --model balanced --split 20 --chunks 320,512 --ctx 8192` reproduces
 453.7 / 430.3 tok/s (`runs/bench-qwen4-balanced-split20.json`).
 
