@@ -128,3 +128,12 @@ confirming the expert kernel is a material cost and the right optimization targe
 off-roofline figure is the XMX kernel's own efficiency (sparse grouped, 16-pair tiles), not a
 wrong-path selection. A 32-pair tile would halve the tile count but the Xe2 joint-matrix is
 8×16×16 (16-pair M) — it is a structural kernel rework, not a flag; A/B it before keeping.
+
+## Reproducibility (G0 gate: numbers reproducible within 5%)
+
+Compact split20 chunk 2048, ctx 8192, 3 consecutive runs: prefill **528.0 / 528.3 / 527.7 tok/s**
+(spread 0.1%), decode 53.5 / 54.0 / 54.0 tok/s, VRAM 8.68 GiB. The bench numbers are reproducible
+well within the plan's 5% gate. (`runs/repro.log`)
+
+This confirms the measurement harness (scripts/bench-qwen4.py + scripts/q4-run.sh, fixed warmup/token
+counts) is stable enough to use as the single driver for later changes, per plan Workstream 1.
