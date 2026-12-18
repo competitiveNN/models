@@ -19,7 +19,11 @@ configuration sweep" the plan predicted. The roof says a representation change i
 | Balanced, split20, chunk 1024 | 292 | 47 | ~529 host-resident (PCIe) |
 
 The Balanced repack's ceiling is its host-resident experts (PCIe ~200 MiB/tok); split20 moves most onto the
-cards but the residual host experts still cap it well below Compact.
+cards but the residual host experts still cap it well below Compact. Note the **opposite chunk optimum**:
+Balanced prefers small chunks (~320, 454 tok/s) because it re-streams host-resident experts per layer and
+smaller chunks let the split pipeline overlap the PCIe reads; Compact prefers large chunks (~2048, 528).
+`scripts/bench-qwen4.py --model balanced --split 20 --chunks 320,512 --ctx 8192` reproduces
+453.7 / 430.3 tok/s (`runs/bench-qwen4-balanced-split20.json`).
 
 ## Where the time goes (Compact split20, chunk 2048, 2048-token prefill)
 
