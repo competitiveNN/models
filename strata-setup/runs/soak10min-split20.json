@@ -1,0 +1,371 @@
+{
+  "tool": "q4-soak.py",
+  "timestamp": "2026-12-19T01:29:37.164561+00:00",
+  "model": "compact",
+  "target_seconds": 600,
+  "elapsed_s": 601.4,
+  "iterations": 21,
+  "failures": 0,
+  "stable": true,
+  "split": 20,
+  "ctx": 8192,
+  "gen": 512,
+  "chunk": 2048,
+  "max_ctx": 8192,
+  "prefill_ppts": {
+    "min": 527.3,
+    "max": 529.3,
+    "mean": 528.19,
+    "spread_pct": 0.38
+  },
+  "decode_tps": {
+    "min": 53.23,
+    "max": 53.94,
+    "mean": 53.61,
+    "spread_pct": 1.32
+  },
+  "vram_gib": {
+    "min": 8.68,
+    "max": 8.68,
+    "mean": 8.68,
+    "spread_pct": 0.0
+  },
+  "iter_results": [
+    {
+      "iter": 1,
+      "elapsed_s": 28.7,
+      "rc": 0,
+      "wall_s": 28.67,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.507,
+        "prefill_ppts": 528.3,
+        "decode_n": 511,
+        "decode_s": 9.551,
+        "decode_tps": 53.5,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 2,
+      "elapsed_s": 57.3,
+      "rc": 0,
+      "wall_s": 28.62,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.52,
+        "prefill_ppts": 527.8,
+        "decode_n": 511,
+        "decode_s": 9.528,
+        "decode_tps": 53.63,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 3,
+      "elapsed_s": 85.9,
+      "rc": 0,
+      "wall_s": 28.64,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.485,
+        "prefill_ppts": 529.0,
+        "decode_n": 511,
+        "decode_s": 9.504,
+        "decode_tps": 53.77,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 4,
+      "elapsed_s": 114.6,
+      "rc": 0,
+      "wall_s": 28.66,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.493,
+        "prefill_ppts": 528.8,
+        "decode_n": 511,
+        "decode_s": 9.522,
+        "decode_tps": 53.67,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 5,
+      "elapsed_s": 143.2,
+      "rc": 0,
+      "wall_s": 28.65,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.515,
+        "prefill_ppts": 528.0,
+        "decode_n": 511,
+        "decode_s": 9.551,
+        "decode_tps": 53.5,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 6,
+      "elapsed_s": 171.8,
+      "rc": 0,
+      "wall_s": 28.57,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.512,
+        "prefill_ppts": 528.1,
+        "decode_n": 511,
+        "decode_s": 9.493,
+        "decode_tps": 53.83,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 7,
+      "elapsed_s": 200.4,
+      "rc": 0,
+      "wall_s": 28.59,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.516,
+        "prefill_ppts": 528.0,
+        "decode_n": 511,
+        "decode_s": 9.494,
+        "decode_tps": 53.82,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 8,
+      "elapsed_s": 229.0,
+      "rc": 0,
+      "wall_s": 28.6,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.53,
+        "prefill_ppts": 527.5,
+        "decode_n": 511,
+        "decode_s": 9.475,
+        "decode_tps": 53.93,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 9,
+      "elapsed_s": 257.7,
+      "rc": 0,
+      "wall_s": 28.66,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.513,
+        "prefill_ppts": 528.1,
+        "decode_n": 511,
+        "decode_s": 9.56,
+        "decode_tps": 53.45,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 10,
+      "elapsed_s": 286.4,
+      "rc": 0,
+      "wall_s": 28.71,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.498,
+        "prefill_ppts": 528.6,
+        "decode_n": 511,
+        "decode_s": 9.599,
+        "decode_tps": 53.23,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 11,
+      "elapsed_s": 315.0,
+      "rc": 0,
+      "wall_s": 28.63,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.517,
+        "prefill_ppts": 527.9,
+        "decode_n": 511,
+        "decode_s": 9.545,
+        "decode_tps": 53.54,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 12,
+      "elapsed_s": 343.6,
+      "rc": 0,
+      "wall_s": 28.64,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.51,
+        "prefill_ppts": 528.2,
+        "decode_n": 511,
+        "decode_s": 9.538,
+        "decode_tps": 53.58,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 13,
+      "elapsed_s": 372.3,
+      "rc": 0,
+      "wall_s": 28.67,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.512,
+        "prefill_ppts": 528.1,
+        "decode_n": 511,
+        "decode_s": 9.57,
+        "decode_tps": 53.39,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 14,
+      "elapsed_s": 401.0,
+      "rc": 0,
+      "wall_s": 28.73,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.52,
+        "prefill_ppts": 527.8,
+        "decode_n": 511,
+        "decode_s": 9.513,
+        "decode_tps": 53.71,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 15,
+      "elapsed_s": 429.7,
+      "rc": 0,
+      "wall_s": 28.65,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.505,
+        "prefill_ppts": 528.3,
+        "decode_n": 511,
+        "decode_s": 9.554,
+        "decode_tps": 53.48,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 16,
+      "elapsed_s": 458.3,
+      "rc": 0,
+      "wall_s": 28.6,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.513,
+        "prefill_ppts": 528.1,
+        "decode_n": 511,
+        "decode_s": 9.557,
+        "decode_tps": 53.47,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 17,
+      "elapsed_s": 486.8,
+      "rc": 0,
+      "wall_s": 28.55,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.492,
+        "prefill_ppts": 528.8,
+        "decode_n": 511,
+        "decode_s": 9.473,
+        "decode_tps": 53.94,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 18,
+      "elapsed_s": 515.4,
+      "rc": 0,
+      "wall_s": 28.59,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.478,
+        "prefill_ppts": 529.3,
+        "decode_n": 511,
+        "decode_s": 9.538,
+        "decode_tps": 53.57,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 19,
+      "elapsed_s": 544.1,
+      "rc": 0,
+      "wall_s": 28.62,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.5,
+        "prefill_ppts": 528.5,
+        "decode_n": 511,
+        "decode_s": 9.493,
+        "decode_tps": 53.83,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 20,
+      "elapsed_s": 572.7,
+      "rc": 0,
+      "wall_s": 28.6,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.534,
+        "prefill_ppts": 527.3,
+        "decode_n": 511,
+        "decode_s": 9.498,
+        "decode_tps": 53.8,
+        "vram_gib": 8.68
+      }
+    },
+    {
+      "iter": 21,
+      "elapsed_s": 601.4,
+      "rc": 0,
+      "wall_s": 28.71,
+      "bad": [],
+      "parsed": {
+        "ctx": 8192,
+        "prefill_s": 15.532,
+        "prefill_ppts": 527.4,
+        "decode_n": 511,
+        "decode_s": 9.595,
+        "decode_tps": 53.26,
+        "vram_gib": 8.68
+      }
+    }
+  ]
+}

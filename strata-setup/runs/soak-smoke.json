@@ -1,0 +1,131 @@
+{
+  "tool": "q4-soak.py",
+  "timestamp": "2026-12-19T01:19:27.845836+00:00",
+  "model": "compact",
+  "target_seconds": 45,
+  "elapsed_s": 45.5,
+  "iterations": 6,
+  "failures": 0,
+  "stable": true,
+  "split": 0,
+  "ctx": 2048,
+  "gen": 32,
+  "chunk": 1024,
+  "max_ctx": 4096,
+  "prefill_ppts": {
+    "min": 546.0,
+    "max": 546.4,
+    "mean": 546.12,
+    "spread_pct": 0.07
+  },
+  "decode_tps": {
+    "min": 55.72,
+    "max": 55.75,
+    "mean": 55.73,
+    "spread_pct": 0.05
+  },
+  "vram_gib": {
+    "min": 11.03,
+    "max": 11.03,
+    "mean": 11.03,
+    "spread_pct": 0.0
+  },
+  "iter_results": [
+    {
+      "iter": 1,
+      "elapsed_s": 7.6,
+      "rc": 0,
+      "wall_s": 7.59,
+      "bad": [],
+      "parsed": {
+        "ctx": 2048,
+        "prefill_s": 3.751,
+        "prefill_ppts": 546.0,
+        "decode_n": 31,
+        "decode_s": 0.556,
+        "decode_tps": 55.73,
+        "vram_gib": 11.03
+      }
+    },
+    {
+      "iter": 2,
+      "elapsed_s": 15.2,
+      "rc": 0,
+      "wall_s": 7.6,
+      "bad": [],
+      "parsed": {
+        "ctx": 2048,
+        "prefill_s": 3.751,
+        "prefill_ppts": 546.0,
+        "decode_n": 31,
+        "decode_s": 0.556,
+        "decode_tps": 55.72,
+        "vram_gib": 11.03
+      }
+    },
+    {
+      "iter": 3,
+      "elapsed_s": 22.8,
+      "rc": 0,
+      "wall_s": 7.62,
+      "bad": [],
+      "parsed": {
+        "ctx": 2048,
+        "prefill_s": 3.749,
+        "prefill_ppts": 546.3,
+        "decode_n": 31,
+        "decode_s": 0.556,
+        "decode_tps": 55.74,
+        "vram_gib": 11.03
+      }
+    },
+    {
+      "iter": 4,
+      "elapsed_s": 30.4,
+      "rc": 0,
+      "wall_s": 7.57,
+      "bad": [],
+      "parsed": {
+        "ctx": 2048,
+        "prefill_s": 3.748,
+        "prefill_ppts": 546.4,
+        "decode_n": 31,
+        "decode_s": 0.556,
+        "decode_tps": 55.75,
+        "vram_gib": 11.03
+      }
+    },
+    {
+      "iter": 5,
+      "elapsed_s": 38.0,
+      "rc": 0,
+      "wall_s": 7.59,
+      "bad": [],
+      "parsed": {
+        "ctx": 2048,
+        "prefill_s": 3.751,
+        "prefill_ppts": 546.0,
+        "decode_n": 31,
+        "decode_s": 0.556,
+        "decode_tps": 55.74,
+        "vram_gib": 11.03
+      }
+    },
+    {
+      "iter": 6,
+      "elapsed_s": 45.5,
+      "rc": 0,
+      "wall_s": 7.53,
+      "bad": [],
+      "parsed": {
+        "ctx": 2048,
+        "prefill_s": 3.751,
+        "prefill_ppts": 546.0,
+        "decode_n": 31,
+        "decode_s": 0.556,
+        "decode_tps": 55.72,
+        "vram_gib": 11.03
+      }
+    }
+  ]
+}
