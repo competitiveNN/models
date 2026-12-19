@@ -19,10 +19,20 @@ configuration sweep" the plan predicted. The roof says a representation change i
 | Balanced, split20, chunk 1024 | 292 | 47 | ~529 host-resident (PCIe) |
 
 Compact split20 chunk curve (ctx 8192): 1024→521, 1536→525, **2048→529, 2560→536, 3072→531**,
-3584→529, **4096→417** (a -21% cliff at 4096, MoE-dominated: the `moe_merge` bucket jumps to
-39.8% vs ~22% at 2048 — a superlinear expert cost at P=32768 pairs). Sweet spot is 2048–3072 (~530).
+3584→529, **4096→417** (a -21% cliff at 4096, expert-dominated: see the attribution note below).
+Sweet spot is 2048–3072 (~530).
 The 4096 cliff is new: it corrects any assumption that Compact is flat to 4096. `STRATA_Q4_MOE_1PASS`
-on/off makes no difference; the cliff is the grouped-expert kernel's tile/grid behavior at 32768 pairs.
+on/off makes no difference.
+
+**Attribution correction (2026-12-18):** the clean-build bucket labeled `moe_merge` is NOT the merge.
+In `q4_engine.cu` the `moe_experts` mark (line 700) sits *before* `moe_routed` (line 701) and the
+`moe_merge` mark (line 705) sits after both `moe_routed` and `moe_merge`, with no sync between — and
+`q4_stageprof.hpp` syncs on every mark. So the `moe_merge` bucket (4015.7 ms at 4096) actually holds
+`moe_routed` + `moe_merge`. The merge kernel is linear in N (grid `(D/256, N)`, fixed `top_k` reads),
+so the superlinear part is the grouped-expert kernel `moe_routed`. The isolated build (sp4096b.log)
+confirms it: `moe_routed_sync` = 3916.6 ms for 4352 tokens × 40 layers = 0.900 ms/token, vs ~0.489
+ms/token at 2048 — a ~1.84× per-token blowup. Prior "expert flat per token" claim is superseded.
+The cliff is the grouped-expert kernel's tile/grid behavior at large N (32768 pairs), not the merge.
 
 The Balanced repack's ceiling is its host-resident experts (PCIe ~200 MiB/tok); split20 moves most onto the
 cards but the residual host experts still cap it well below Compact. Note the **opposite chunk optimum**:
