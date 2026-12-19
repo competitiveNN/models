@@ -17,8 +17,8 @@
 - 4-card >=1.6x scaling: NOT testable (only 2 GPUs present).
 
 ## Demonstrated this session
-- **TP2/split20 numerical parity: PASS.** `scripts/q4-parity.py` + `runs/q4-parity-compact-g24.json`
-  and `runs/q4-parity-compact-1797643913.json`: single == split20 == tp2 on 24/24 and 32/32 greedy
+- **PP2 (pipeline split) numerical parity: PASS.** `scripts/q4-parity.py` + `runs/q4-parity-compact-g24.json` and `runs/q4-parity-compact-1797643913.json`: single == split20 on 24/24 and 32/32 greedy tokens (two prompts). split20 = 2-GPU layer pipeline (--split 20).
+- **TP2 (tensor parallel) numerical parity: PASS.** Same harness: single == tp2 on 24/24 and 32/32 greedy tokens. TP2+MTP also PASS (8/8, runs/q4-parity-compact-1797646044.json) after the device-restore fix.
   tokens (two prompts).
   MTP lossless (`--mtp-check`) PASS on single and split20; single vs split20 ids identical with MTP.
 - **10-minute soak: PASS.** `scripts/q4-soak.py` (iterates bench, checks rc/BENCH/error patterns,
