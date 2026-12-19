@@ -17,8 +17,9 @@
 - 4-card >=1.6x scaling: NOT testable (only 2 GPUs present).
 
 ## Demonstrated this session
-- **TP2/split20 numerical parity: PASS.** `scripts/q4-parity.py` + `runs/q4-parity-compact-g24.json`:
-  single == split20 == tp2 on 24/24 greedy tokens (prompt "555 666 ... 333").
+- **TP2/split20 numerical parity: PASS.** `scripts/q4-parity.py` + `runs/q4-parity-compact-g24.json`
+  and `runs/q4-parity-compact-1797643913.json`: single == split20 == tp2 on 24/24 and 32/32 greedy
+  tokens (two prompts).
   MTP lossless (`--mtp-check`) PASS on single and split20; single vs split20 ids identical with MTP.
 - **10-minute soak: PASS.** `scripts/q4-soak.py` (iterates bench, checks rc/BENCH/error patterns,
   drift/VRAM stats). split20 (ws2048, ctx8192, gen512): 601.4 s, 21 iterations, 0 failures,
@@ -39,7 +40,7 @@ but is READ-ONLY on repo (push denied); id_competitiveNN/id_defnlnotme/etc rejec
 Needs write key for competitiveNN account or repo grant. All commits safe locally.
 
 ## Committed this session
-6f19509e (parity + soak drivers + parity evidence). Earlier: 2c230f6e (G3 status), 3fd46d8f
+1d21b75a (G3 status + soak/parity evidence + smoke). 5aa56e43 (parity re-verify 32/32). Earlier: 2c230f6e (G3 status), 3fd46d8f
 (run-qwen4 busy-port guard), 896581f0 (attribution), b0154ea5 (pin submodule + cliff),
 201fdaa5/503b0584/2ea6ed2a/3a382a6c/fce5dd38/a36c2359/c368a655 (G0).
 Untracked: G3-status-and-push-blocker.md (rewritten with soak result), runs/soak10min-split20.json,
