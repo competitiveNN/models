@@ -1,30 +1,57 @@
 services:
   inkling2:
-    image: ghcr.io/greglechin/vllm-xpu@sha256:[DIGEST]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: localhost/inkling2-tp2:nightly-9192bb29
     container_name: inkling2
     restart: unless-stopped
+    pull_policy: never
     network_mode: host
     ipc: host
+    shm_size: 32g
     devices: [/dev/dri]
+    ulimits:
+      memlock: -1
+    security_opt:
+      - label=disable
     environment:
-      ZE_AFFINITY_MASK: "0"
+      ZE_AFFINITY_MASK: "0,1"
+      ONEAPI_DEVICE_SELECTOR: "level_zero:0,1"
+      VLLM_TARGET_DEVICE: xpu
+      PYTHONHASHSEED: "0"
       INK2_CUTLASS_MOE: "1"
+      INKLING_XPU_FP8_DENSE: "0"
       TRITON_CACHE_DIR: /triton-cache
       HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
       VLLM_NO_USAGE_STATS: "1"
       DO_NOT_TRACK: "1"
+      VLLM_WEIGHT_OFFLOADING_DISABLE_PIN_MEMORY: "1"
+      CCL_ATL_TRANSPORT: ofi
+      FI_TCP_IFACE: lo
+      CCL_KVS_IFACE: lo
+      CCL_ZE_IPC_EXCHANGE: sockets
+      CCL_ZE_CACHE_OPEN_IPC_HANDLES: "0"
+      CCL_TOPO_P2P_ACCESS: "0"
+      CCL_SYCL_P2P_LEVEL: "0"
+      CCL_TOPO_FABRIC_VERTEX_CONNECTION_CHECK: "0"
+      CCL_SYCL_ALLREDUCE_SIMPLE_THRESHOLD: "4194304"
+      CCL_SYCL_ALLGATHERV_SIMPLE_THRESHOLD: "4294967296"
+      CCL_SYCL_REDUCE_SCATTER_SIMPLE_THRESHOLD: "4294967296"
     volumes:
       - /var/home/fra/data/models:/models:ro
       - ./triton-cache:/triton-cache
-      # + 9 patch mounts, see the tar's compose.yml
     command: >
       /models/safetensors/Inkling-2-Mini-Unbound --served-model-name Inkling-2-Mini
       --host 127.0.0.1 --port 8005 --dtype bfloat16
-      --max-model-len -1 --gpu-memory-utilization 0.98
+      --tensor-parallel-size 2 --max-model-len -1 --gpu-memory-utilization 0.82
       --max-num-seqs 4 --max-num-batched-tokens 1024 --block-size 64
-      --kv-cache-dtype fp8 --enable-prefix-caching --async-scheduling
-      -cc.mode=none -cc.cudagraph_mode=FULL_DECODE_ONLY
-      --speculative-config '{"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic"}'
-      --default-chat-template-kwargs '{"reasoning_effort":0.2}'
+      --enable-prefix-caching --async-scheduling
+      --cpu-offload-gb 4.5 --cpu-offload-params experts --offload-backend uva
+      --limit-mm-per-prompt '{"image": 0}'
       --generation-config auto --reasoning-parser inkling
       --enable-auto-tool-choice --tool-call-parser inkling
+      --default-chat-template-kwargs '{"reasoning_effort":0.2}'
+      --speculative-config '{"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic","model":"/models/safetensors/Inkling-2-Mini-Unbound"}'
+      --compilation-config '{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,4,8],"max_cudagraph_capture_size":8}'
