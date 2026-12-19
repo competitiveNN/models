@@ -507,6 +507,9 @@ def download_file(repo_id, filename, local_dir, show_progress=False):
         # pty with a known size so this bar is shown instead of the verbose
         # 'Download Progress Summary' fallback text.
         "--show-console-readout=true",
+        # Avoid GnuTLS' p11-kit trust lookup, which can block forever on a
+        # stale toolbox PKCS#11 RPC socket (/run/user/.../toolbox/pkcs11).
+        "--ca-certificate=/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
     ]
     if not show_progress:
         options += ["--quiet=true", "--console-log-level=error"]
