@@ -24,8 +24,8 @@
 - **10-minute soak: PASS.** `scripts/q4-soak.py` (iterates bench, checks rc/BENCH/error patterns,
   drift/VRAM stats). split20 (ws2048, ctx8192, gen512): 601.4 s, 21 iterations, 0 failures,
   prefill 528.19 tok/s (spread 0.38%), decode 53.61 tok/s (spread 1.32%), VRAM flat 8.68 GiB
-  (no leak, no device loss). Evidence `runs/soak10min-split20.json` (log `runs/soak10min_split20_v2.log`).
-  NOTE: older `runs/soak10min_split20.log` was a single 25 s bench, not a 10-min soak.
+  (no leak, no device loss). Evidence `runs/soak10min-split20.json` (log `runs/soak10min_split20_v2.log`,
+  gitignored via *.log). NOTE: older `runs/soak10min_split20.log` was a single 25 s bench, not a 10-min soak.
 - **4096 cliff: RESOLVED (workspace-driven, mitigated).** ws>=4096 -> XMX gu 2.11x.
   Falsified: grid, N=4096 batch, one_pass, GRF, route, act, scalar. Mitigate: ws/chunk<=3072.
 
