@@ -1,0 +1,63 @@
+{
+  "tool": "q4-parity.py",
+  "timestamp": "2026-12-19T02:07:24.180067+00:00",
+  "model": "compact",
+  "prompt": "555 666 777 888 999 111 222 333",
+  "gen": 8,
+  "mtp": true,
+  "reference": "single",
+  "pass": true,
+  "checks": {
+    "tp2": {
+      "match": true,
+      "same_len": true,
+      "diverge_at": null
+    }
+  },
+  "runs": {
+    "single": {
+      "rc": 0,
+      "wall_s": 10.1,
+      "error": "",
+      "ids": [
+        198,
+        27,
+        10835,
+        17112,
+        29,
+        4951,
+        62,
+        15
+      ],
+      "tail": [
+        "prefill 8 tokens: 0.190 s (42.1 tok/s)",
+        "ids: 198 27 10835 17112 29 4951 62 15",
+        "decode 7 tokens: 0.383 s (18.25 tok/s) [MTP cycles=5 acc=2/9 (22.2%) tok/verify=1.40]",
+        "strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set LimitMEMLOCK=infinity, elsewhere run `ulimit -l unlimited`",
+        "strata: prompt attention on XMX, 32-cell chunks (86784 of 131072 bytes of local memory)"
+      ]
+    },
+    "tp2": {
+      "rc": 0,
+      "wall_s": 5.9,
+      "error": "",
+      "ids": [
+        198,
+        27,
+        10835,
+        17112,
+        29,
+        4951,
+        62,
+        15
+      ],
+      "tail": [
+        "prefill 8 tokens: 0.258 s (31.0 tok/s)",
+        "ids: 198 27 10835 17112 29 4951 62 15",
+        "decode 7 tokens: 0.525 s (13.33 tok/s) [MTP cycles=5 acc=2/9 (22.2%) tok/verify=1.40]",
+        "strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set LimitMEMLOCK=infinity, elsewhere run `ulimit -l unlimited`",
+        "strata: prompt attention on XMX, 32-cell chunks (86784 of 131072 bytes of local memory)"
+      ]
+    }
+  }
+}
