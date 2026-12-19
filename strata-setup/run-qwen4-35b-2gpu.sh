@@ -23,7 +23,11 @@
 # Usage: ./run-qwen4-35b-2gpu.sh [--mode split|tp|single] [--ctx N] [--port N] [--host H] [--build] [--config-only]
 #   --ctx N       the context window in tokens (default 262144 = 256k; a k suffix works: 256k, 64k)
 #   --build        build the engine first (cmake + ninja, AOT bmg_g21; the link takes minutes)
-#   --config-only  write the run config and exit (no server)
+#   --config-only  write the run config and exit (no server). On a busy port it still
+#                   writes the config and exits 0, so a profile can be checked without one
+# Startup guard: if the port is already listening, print the owning pid and how to stop it and exit
+# non-zero instead of failing the bind later (or hitting the wrong model). PORT_REFUSE_WHEN_BUSY=0
+# turns the check off; --config-only still writes the config on a busy port.
 #
 # Environment:
 #   MODEL_DIR   the Qwen4-35B-A3B folder (default ~/data/models/strata/Qwen4-35B-A3B-Strata)
@@ -56,6 +60,9 @@
 #               474 -> 517 tok/s and 52.7 -> 56.5 decode tok/s with the packing on
 #   SELECTOR    the SYCL backend selector (default: Level Zero when its adapter enumerates the cards,
 #               else the OpenCL backend; both measured the same on this rig)
+#   PORT_REFUSE_WHEN_BUSY (default 1) refuse to start when something already listens on --port;
+#   set 0 to allow a second server on the same port. A busy port also wins when the port is taken
+#   by a stale run: kill that pid or pick another --port.
 #   CONFIG      where the run config is written (default configs/qwen4-35b-a3b-<mode>-2gpu.json)
 #   LOG         the engine's own log (default runs/qwen4-35b-2gpu-engine.log)
 #   PYTHON      the interpreter that runs the server (default python3)
@@ -65,6 +72,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 MODE="split"
 PORT="${PORT:-8095}"
+PORT_REFUSE_WHEN_BUSY="${PORT_REFUSE_WHEN_BUSY:-1}"
 HOST="${HOST:-127.0.0.1}"
 API_KEY="${API_KEY:-sk-local-123}"
 # 64k is the prefill-speed default: at 256k the KV pool leaves only ~1.8/2.0 GiB free per card,
@@ -100,6 +108,21 @@ while [ $# -gt 0 ]; do
     *) echo "ERROR: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
+
+# ---- the port guard ----------------------------------------------------------
+# Refuse to start if something already owns the port: two servers on one port do not
+# load-balance, they fail one of them.
+if [ "$PORT_REFUSE_WHEN_BUSY" = "1" ]; then
+  OWNER_PID="$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -n 1 || true)"
+  if [ -n "$OWNER_PID" ] && [ "$CONFIG_ONLY" != "1" ]; then
+    echo "ERROR: port $PORT is already in use (pid $OWNER_PID):" >&2
+    tr '\0' ' ' < "/proc/$OWNER_PID/cmdline" 2>/dev/null >&2 || true
+    echo >&2
+    echo "  stop it with: kill $OWNER_PID   (or: fuser -k -n tcp $PORT)" >&2
+    echo "  or start on another port: --port $((PORT + 1))" >&2
+    exit 2
+  fi
+fi
 
 case "$MODE" in
   split|tp|single) ;;
