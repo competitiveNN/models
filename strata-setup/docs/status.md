@@ -45,6 +45,23 @@ window is 256k by default (`--ctx 64k` for less); at 256k the KV state is
 resident on both cards (10.15 / 9.92 of 11.93 GiB) and a 10.6k-token prompt
 prefills at 338 tok/s.
 
+### 2026-12-19 update (tooling/infra; no throughput change)
+
+- build-prof profiler FIXED: the engine stream is now created with a profiling-enabled
+  queue under STRATA_SY_PROFILE (cuda_runtime.h cudaStreamCreate), so per-kernel SYCL
+  profiling works (was ~8920 failed profiling-info / zero times). Now attributes decode
+  and prefill per kernel. No throughput change.
+- STRATA_Q4_FUSED gate fixed to be value-based (=0 now truly disables fused; previously
+  getenv!=nullptr so =0 still enabled it).
+- The hand-written moe_experts_fused kernel DEADLOCKS on Level Zero (gdb: main thread
+  blocked in a Level Zero USM memcpy after all 40 layer launches; not a launch-count or
+  bandwidth issue; USM scratch did not fix). Reverted to a disabled stub; the gate falls
+  through to the working non-blocking moe_gu+moe_act+moe_dn path (~61 tok/s decode
+  ctx64/gen255). Fused is NOT re-enabled until an on-device trace fixes the deadlock.
+- Committed locally as e4713ed574. Push blocked: origin is HTTPS (github.com/Niko1221/
+  Strata) and `git push` cannot read credentials (terminal prompts disabled) — external
+  blocker, not retried blindly.
+
 ## Why prefill is not the only limit
 
 Prefill on the 2× PP=2 path rests on 3 qualifying samples; the 64k figure (~1000–1212 tok/s) is
