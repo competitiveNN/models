@@ -49,3 +49,10 @@ strata-src clean (pinned 170bc95d06).
 ## NOT done (needs substantial kernel/engine work, not unverified refactors)
 Prefill 4000 (multi-stage kernel rewrite), decode 100 (launch fusion via command buffers/graphs),
 4-card scaling (hardware, 2 GPUs only). TP2+MTP fixed (engine 5d65a022d2). Plan says report max+required change, don't relax metric.
+
+## Additional evidence (2026-12-19 session 2)
+- **xmxmon decode profile:** CAPTURED. MemoryProfile group, device 0, 10s. GPU_MEMORY_BYTE_READ_RATE avg 6.99 GB/s (1.5% of 456 GB/s spec), peak 159.91 GB/s (35%). Confirms decode is latency-bound (kernel launch overhead), not bandwidth-bound. Evidence: `runs/xmxmon-decode-evidence.md`.
+- **4-card scaling:** NOT TESTABLE. Only 2 GPUs present. Hardware blocker documented: `G3-hardware-blocker-4card.md`.
+- **XMX tile32 experiment:** +11.1% prefill (586.8 vs 528), -2.8% decode (52.1 vs 53.6). Experimental, not merged. Memory: `xmx-tile32-experiment.md`.
+- **Config sweep:** STRATA_PROMPT_ATTN_XMX=32 is optimal (586.8 tok/s). 16→526.8, 64→466.2.
+- **Push blocker:** UNRESOLVED. id_rsa authenticates as defnlnotme (read-only), id_competitiveNN rejected. 39+ commits ahead of origin. External access limitation.
