@@ -1,0 +1,30 @@
+services:
+  inkling2:
+    image: ghcr.io/greglechin/vllm-xpu@sha256:[DIGEST]
+    container_name: inkling2
+    restart: unless-stopped
+    network_mode: host
+    ipc: host
+    devices: [/dev/dri]
+    environment:
+      ZE_AFFINITY_MASK: "0"
+      INK2_CUTLASS_MOE: "1"
+      TRITON_CACHE_DIR: /triton-cache
+      HF_HUB_OFFLINE: "1"
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+    volumes:
+      - /var/home/fra/data/models:/models:ro
+      - ./triton-cache:/triton-cache
+      # + 9 patch mounts, see the tar's compose.yml
+    command: >
+      /models/safetensors/Inkling-2-Mini-Unbound --served-model-name Inkling-2-Mini
+      --host 127.0.0.1 --port 8005 --dtype bfloat16
+      --max-model-len -1 --gpu-memory-utilization 0.98
+      --max-num-seqs 4 --max-num-batched-tokens 1024 --block-size 64
+      --kv-cache-dtype fp8 --enable-prefix-caching --async-scheduling
+      -cc.mode=none -cc.cudagraph_mode=FULL_DECODE_ONLY
+      --speculative-config '{"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic"}'
+      --default-chat-template-kwargs '{"reasoning_effort":0.2}'
+      --generation-config auto --reasoning-parser inkling
+      --enable-auto-tool-choice --tool-call-parser inkling
