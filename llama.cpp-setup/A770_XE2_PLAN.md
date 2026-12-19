@@ -26,13 +26,21 @@ write the plan, then execute and follow it; deviate only with a stated reason.
   `GGML_SYCL_IQ2_GROUPED_VERIFY`.
 - Headline: pp512/pp2048 ~1050–1080 t/s, tg128 ~44.5 t/s, MTP drafts 42.9 t/s.
 
-## 2. Target hardware reality (local)
-- Dual **2× Xeon 580** CPU, **2× Intel Arc Pro Xe2** (BMG-G21, Xe2/Xe-LPF class,
-  same Xe2 matrix engine family as B580). 24 GB VRAM total across two cards.
-- This shell has NO `/dev/dri` (build-only environment). oneAPI 2025.3 present.
-- Local repo already has SYCL/XMX work: `xmx-compat.hpp`, `fused-gemm-esimd-xe2.cpp`
-  (NW=16 Xe2 grouped GEMM), `fattn-dpas`, `topk-moe.cpp` (refactored fusion home),
-  `lightning-indexer` XMX, `dsv4-hc`. So the port is **incremental**, not greenfield.
+## 2. Hardware reality: build shell vs deployment target  [measured 2026-12-19]
+**Build/dev shell (this environment; lscpu + /sys):**
+- Single socket: Intel Core Ultra 7 265KF, 20 cores (1 thread/core), **1 NUMA node**
+  (node0, CPUs 0-19). This is NOT a dual-socket Xeon box — there is no UPI/QPI cross-socket domain.
+- 2× Intel Arc **B580** (BMG-G21; PCI 8086:e20b) at `0000:04:00.0` and `0000:86:00.0`,
+  both `numa_node=-1` (single UMA domain → implicit node0).
+- `numactl` not installed; no `/dev/dri` (SYCL device enum fails). GREEN build used
+  oneAPI **2026.2.1** icpx (§8). Compile/link verified; runtime perf/NUMA policy untestable here.
+
+**Deployment target (per goal; not reachable from this shell):** dual-socket Xeon
+("2× Xeon 580") + 2× Intel Arc Pro Xe2 / BMG-class (~24 GB total). The A770 patch is
+single-device and orthogonal to the 2-card/2-socket shape; NUMA-aware scheduling for that
+target is the runbook in §10. Local tree already has SYCL/XMX work: `xmx-compat.hpp`,
+`fused-gemm-esimd-xe2.cpp` (NW=16 Xe2 grouped GEMM), `fattn-dpas`, `topk-moe.cpp`
+(refactored fusion home), `lightning-indexer` XMX, `dsv4-hc`. Port is **incremental**, not greenfield.
 
 ## 3. Gap analysis: what the A770 patch adds on top of the LOCAL tree  [CONFIRMED by apply-check + grep]
 `git apply --check` FAILS on the local tree (older base c0bdc415b; local diverged: graph LRU
@@ -132,15 +140,66 @@ Correctness: `test-backend-ops -b SYCL0` and `-b CPU` both abort at SYCL backend
 
 Go/no-go (reconciled):
 - **Adopt (ready):** (5a) structural graph key + (5b) small-batch oneMKL bypass. Built, syntax-verified, low-risk (pointer+sampled-signature key; gate on graph flag).
+- **Ported + wired (commit `5b116fe67`):** (1)/(2) IQ2_XS/IQ2_S SLM-resident codebook MMVQ — dense multi-col launchers (`launch_mul_mat_vec_iq2_slm_ncols`/`_switch_ncols`, ncols_dst 1..8) and the routed MoE SLM kernel (`launch_mul_mat_vec_q_moe_iq2_slm` + `_impl`, grouped verify under `GGML_SYCL_IQ2_GROUPED_VERIFY`). `ggml_sycl_mul_mat_vec_q_id` now routes IQ2_XS/IQ2_S to the SLM MoE path. Also: IQ2_XS/IQ2_S added to ESIMD grouped GEMM support; DSV4_HC_POST gate-scale fusion + 4/3-node dispatch; `vec_dot_iq2_s_q8_1_grid` refactor (`iq_sign_mask` + uint64 table).
+- **Kernel ready, graph dispatch deferred:** (3b) fused MoE gate+up+GLU SLM kernel `ggml_sycl_mul_mat_vec_q_id_glu_slm` / `launch_mul_mat_vec_q_moe_iq2_glu_slm(_impl)` is implemented and compiles, but local llama.cpp has no `MUL_MAT_ID(gate)+MUL_MAT_ID(up)+GLU` fuseable graph node (no `q_id_glu`/`moe_glu` op); the dense `ggml_sycl_mul_mat_glu_fused` path only handles plain `MUL_MAT` gate/up. Wiring MoE-GLU needs a new graph fusion/op — not faked.
 - **Already present (no action):** (6) MMVQ batch cap/strides/ESIMD; (3a) dense `MUL_MAT+GLU` fusion + ESIMD MoE GLU; (4) DSV4_HC_POST (rebaseline only).
-- **New-kernel, not porting (defer/design):** (3b) `mul_mat_id_glu_fused` needs a new fused `q_id_glu_slm` kernel (routed gate/up q8_1 MMVQ+GLU); local has no `q_id_glu/moe_glu`.
-- **Conditional on model mix:** (1)/(2) IQ2_XS/S XMX+SLM path — valuable only if serving IQ2_XS/S; must re-tune tiles/GRF for B580 20-Xe (not A770 32-Xe).
+- **Conditional on model mix:** IQ2_XS/S XMX+SLM path — valuable only if serving IQ2_XS/S; must re-tune tiles/GRF for B580 20-Xe (not A770 32-Xe). Runtime correctness/perf unverified here (no `/dev/dri`).
 
-Commit-identity note: worktree commit `96d09c0c1` authored `agent <agent@local>` (no user config in worktree). Not pushed; amend/author-fix to the owner's identity before any push.
+Commit-identity note: worktree commits `08efe2457` (5a/5b, amended from `96d09c0c1`) and `5b116fe67` (IQ2 SLM MoE + GLU kernels + DSV4/ESIMD wiring) authored `competitiveNN <219689446+competitiveNN@users.noreply.github.com>`. Integration: the llama.cpp **submodule `master` was fast-forwarded `5dc06f60e -> 5b116fe67`**, so both commits are merged on the submodule's own master (`ahead origin/master 2`). The superproject (`/var/home/fra/dev/models`) deliberately ignores the embedded `llama.cpp-setup/llama.cpp/` clone (root `.gitignore:23`, from `0f7d99ef` "Ignore nested git repos") and tracks no llama.cpp gitlink; therefore superproject `git log --all` cannot list these submodule SHAs (separate object store `.git/modules/llama.cpp`) — the superproject-tracked record is this plan doc, code integration is the submodule master ff. Not pushed (no `id_competitiveNN` SSH key / no working remote cred in this shell).
 
 
 ## 9. Deviation note
 - No `/dev/dri` in this shell: full SYCL build/link is green (headless); runtime kernel correctness
   and perf need a Xe2 host (confirmed blocker: SYCL device enum fails at ggml-sycl.cpp:715).
 - (3b) needs a new fused kernel — documented, not faked.
-- Worktree commit authored `agent@local` (identity mismatch) — not pushed.
+- Port commits are authored `competitiveNN`; submodule master ff-merged to `5b116fe67`; not pushed (missing SSH key/credential) — a remote/push gate, not a correctness gate.
+
+## 10. NUMA-aware scheduling runbook — dual-socket Xeon + 2× Xe2 target
+Goal focus: keep each Xe2/B580, its host staging/feed threads, and its memory on the same
+socket; avoid cross-UPI/QPI traffic on the TP2 / pipeline path. The reachable build shell
+is single-node (§2); every policy/command below is for the real 2-socket target and must be
+validated there (runtime is also gated on `/dev/dri`, §8).
+
+**Enumerate / place GPUs first (on the target):**
+- `numactl --hardware` (nodes, cores, distances), `lscpu` (expect Socket(s)=2, NUMA node(s)=2).
+- GPU→socket affinity: for each display/accel BDF under `/sys/bus/pci/devices/*`
+  (`class=0x030000`, vendor `8086`), `cat numa_node`; expect GPU0→node0, GPU1→node1.
+  `lspci -tv` confirms CPU- vs PCH-attached root complex and link width/gen. If both GPUs
+  report the same node, they share a socket/RC — per-socket NUMA binding cannot create a
+  locality split; fix physical placement first.
+
+**Memory policy and first-touch:**
+- Linux allocates a page on first write by the touching thread (local node) unless
+  `numactl --interleave`/`--membind` overrides it. Model load and SYCL/Level-Zero host-staging
+  / shared-USM / mmap'd-weight buffers are first-touched by the loader/feed thread, so apply
+  binding BEFORE launch (or pre-fault under the desired policy); a loader on the wrong node
+  leaves host pages permanently remote.
+- Device VRAM/HBM is device-local and is NOT moved by host NUMA policy. `--numa` affects CPU
+  threads, host staging/shared memory and CPU fallback only — not GEMM/MoE kernels, VRAM
+  placement, or cross-GPU collectives.
+
+**llama.cpp `--numa` semantics (this fork; `common/arg.cpp:2750`, `ggml-cpu.c:2385`):**
+- `distribute`: worker threads round-robin across nodes (`node = thread_n % n_nodes`); pair
+  with `numactl --interleave=all` for one process using both sockets' aggregate bandwidth.
+- `isolate`: all threads pinned to the node the process started on (`current_node`); use for
+  one replica/rank per socket.
+- `numactl`: inherit the cpuset/membind given by external `numactl` (`pthread_setaffinity_np`
+  on the numactl-provided map) — preferred when launching under numactl, so llama.cpp does not
+  override the external policy. (`mirror` is enum-only at `ggml-cpu.h:33`, not a CLI value.)
+  Init path: `llama_numa_init` (`src/llama.cpp:137`) → CPU backend `ggml_backend_cpu_numa_init`.
+
+**Recommended launch shapes (2 sockets, 2 GPUs):**
+- One GPU per socket — data/pipeline parallel or two replicas (best locality):
+  - node0/GPU0: `numactl --cpunodebind=0 --membind=0 llama-server ... -dev SYCL0 --numa numactl`
+  - node1/GPU1: `numactl --cpunodebind=1 --membind=1 llama-server ... -dev SYCL1 --numa numactl`
+  `--membind` keeps first-touch host allocations local; `--cpunodebind` keeps loader/feed
+  threads local; `--numa numactl` inherits rather than fights the numactl cpuset.
+- Single process tensor-parallel across both GPUs (`-sm tensor`, TP2): binding `--membind` to
+  one node makes the other GPU's staging cross UPI. Prefer balanced interleaving:
+  `numactl --interleave=all llama-server ... -sm tensor -dev SYCL0,SYCL1 --numa distribute`.
+  Better on this stack: layer/pipeline split (`-sm layer` / PP2) with the per-rank bindings
+  above — there is no cross-device SYCL all-reduce, so tight TP2 collectives cross PCIe/UPI
+  with no NUMA-local win; PP or per-GPU replicas keep each rank's host feed local and limit
+  crossings to stage boundaries. Do not mix `--membind=N` with `--numa distribute` (contradictory).
+- Current single-socket shell: only node0 exists, so isolate/distribute/numactl are locality
+  no-ops and `numactl` is not installed; dual-socket gains cannot be measured here.
