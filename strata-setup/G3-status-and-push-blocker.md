@@ -29,10 +29,8 @@
 - **4096 cliff: RESOLVED (workspace-driven, mitigated).** ws>=4096 -> XMX gu 2.11x.
   Falsified: grid, N=4096 batch, one_pass, GRF, route, act, scalar. Mitigate: ws/chunk<=3072.
 
-## Bugs found (unresolved)
-- **TP2 + MTP drafter hangs** during decode (`--tp 2` with `--mtp ...`), even at gen=8; no output,
-  had to SIGKILL. TP2 without MTP works (parity PASS); MTP without TP2 works (SPEC-CHECK PASS).
-  Cause not yet root-caused. Do not use TP2+MTP.
+## Bugs (fixed)
+- **TP2 + MTP drafter hang: FIXED.** Root cause: device left on dev1 after TP2 forward/checkpoint/rollback; MTP drafter (dev0) launched kernels on dev0 stream while current device was dev1. Fix: cudaSetDevice(opt.device) restore at end of forward_impl TP path, checkpoint(), rollback(); cross-device r39 copies made synchronous (cudaMemcpy). Verified: TP2+MTP gen8 completes (13.3 tok/s), parity PASS vs single+MTP (runs/q4-parity-compact-1797646044.json). Engine 5d65a022d2, parent 1d0113af.
 
 ## Push blocker (external, documented)
 origin=ssh://git@github-competitiveNN/competitiveNN/models.git. id_rsa authenticates as defnlnotme
@@ -50,4 +48,4 @@ strata-src clean (pinned 170bc95d06).
 
 ## NOT done (needs substantial kernel/engine work, not unverified refactors)
 Prefill 4000 (multi-stage kernel rewrite), decode 100 (launch fusion via command buffers/graphs),
-4-card scaling (hardware), TP2+MTP fix. Plan says report max+required change, don't relax metric.
+4-card scaling (hardware, 2 GPUs only). TP2+MTP fixed (engine 5d65a022d2). Plan says report max+required change, don't relax metric.
