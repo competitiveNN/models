@@ -1,0 +1,138 @@
+{
+  "tool": "q4-parity.py",
+  "timestamp": "2026-12-19T01:18:17.031314+00:00",
+  "model": "compact",
+  "prompt": "555 666 777 888 999 111 222 333",
+  "gen": 24,
+  "mtp": false,
+  "reference": "single",
+  "pass": true,
+  "checks": {
+    "split20": {
+      "match": true,
+      "same_len": true,
+      "diverge_at": null
+    },
+    "tp2": {
+      "match": true,
+      "same_len": true,
+      "diverge_at": null
+    }
+  },
+  "runs": {
+    "single": {
+      "rc": 0,
+      "wall_s": 3.0,
+      "error": "",
+      "ids": [
+        198,
+        27,
+        10835,
+        17112,
+        29,
+        4951,
+        62,
+        15,
+        25,
+        353,
+        599,
+        264,
+        2342,
+        777,
+        4203,
+        310,
+        1236,
+        11,
+        694,
+        353,
+        1683,
+        411,
+        369,
+        5354
+      ],
+      "tail": [
+        "prefill 8 tokens: 0.063 s (127.8 tok/s)",
+        "ids: 198 27 10835 17112 29 4951 62 15 25 353 599 264 2342 777 4203 310 1236 11 694 353 1683 411 369 5354",
+        "decode 23 tokens: 0.381 s (60.34 tok/s)",
+        "strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set LimitMEMLOCK=infinity, elsewhere run `ulimit -l unlimited`",
+        "strata: prompt attention on XMX, 32-cell chunks (86784 of 131072 bytes of local memory)"
+      ]
+    },
+    "split20": {
+      "rc": 0,
+      "wall_s": 3.5,
+      "error": "",
+      "ids": [
+        198,
+        27,
+        10835,
+        17112,
+        29,
+        4951,
+        62,
+        15,
+        25,
+        353,
+        599,
+        264,
+        2342,
+        777,
+        4203,
+        310,
+        1236,
+        11,
+        694,
+        353,
+        1683,
+        411,
+        369,
+        5354
+      ],
+      "tail": [
+        "prefill 8 tokens: 0.077 s (103.4 tok/s)",
+        "ids: 198 27 10835 17112 29 4951 62 15 25 353 599 264 2342 777 4203 310 1236 11 694 353 1683 411 369 5354",
+        "decode 23 tokens: 0.403 s (57.11 tok/s)",
+        "strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set LimitMEMLOCK=infinity, elsewhere run `ulimit -l unlimited`",
+        "strata: prompt attention on XMX, 32-cell chunks (86784 of 131072 bytes of local memory)"
+      ]
+    },
+    "tp2": {
+      "rc": 0,
+      "wall_s": 4.2,
+      "error": "",
+      "ids": [
+        198,
+        27,
+        10835,
+        17112,
+        29,
+        4951,
+        62,
+        15,
+        25,
+        353,
+        599,
+        264,
+        2342,
+        777,
+        4203,
+        310,
+        1236,
+        11,
+        694,
+        353,
+        1683,
+        411,
+        369,
+        5354
+      ],
+      "tail": [
+        "prefill 8 tokens: 0.094 s (85.3 tok/s)",
+        "ids: 198 27 10835 17112 29 4951 62 15 25 353 599 264 2342 777 4203 310 1236 11 694 353 1683 411 369 5354",
+        "decode 23 tokens: 0.573 s (40.17 tok/s)",
+        "strata: the PLE table (10.7 GiB) was not locked in RAM: this program may lock only 0.0 GiB (RLIMIT_MEMLOCK). It still works, with the table's pages faulted in but reclaimable; the lock was measured up to 6% faster in decode (#4671). In a systemd service set LimitMEMLOCK=infinity, elsewhere run `ulimit -l unlimited`",
+        "strata: prompt attention on XMX, 32-cell chunks (86784 of 131072 bytes of local memory)"
+      ]
+    }
+  }
+}
