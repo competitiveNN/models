@@ -230,6 +230,10 @@ def build_docker_args(config, selected_gpus=None, cpu_mode=False, env=None):
         "--name", "llama-server",
         "-e", "ZES_ENABLE_SYSMAN=1",
         "-e", "GGML_SYCL_ENABLE_OPT=1",
+        # SYCL graph capture: replay decode/MTP graphs instead of resubmitting
+        # each op (runtime-off by default; graph code is compiled in). Enables
+        # the small-batch oneMKL bypass too. Ignored by non-SYCL backends.
+        "-e", "GGML_SYCL_ENABLE_GRAPH=1",
     ]
     for d in devices:
         common.extend(d.split())
