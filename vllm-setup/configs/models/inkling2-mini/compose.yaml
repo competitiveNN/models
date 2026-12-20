@@ -11,6 +11,8 @@ services:
     ipc: host
     shm_size: 32g
     devices: [/dev/dri]
+    cap_add:
+      - IPC_LOCK
     ulimits:
       memlock: -1
     security_opt:
@@ -27,7 +29,6 @@ services:
       TRANSFORMERS_OFFLINE: "1"
       VLLM_NO_USAGE_STATS: "1"
       DO_NOT_TRACK: "1"
-      VLLM_WEIGHT_OFFLOADING_DISABLE_PIN_MEMORY: "1"
       CCL_ATL_TRANSPORT: ofi
       FI_TCP_IFACE: lo
       CCL_KVS_IFACE: lo
