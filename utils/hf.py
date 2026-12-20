@@ -1113,15 +1113,19 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
                     matching_model_files.append(f)
 
         if not matching_model_files:
-            print(f"✗ No model files found matching any quantization")
-            print("Available model files:")
-            for file in sorted(model_gguf_files):
-                print(f"  - {file}")
-            if special_gguf_files:
-                print("Special files (always included):")
-                for file in sorted(special_gguf_files):
+            quant_str = ", ".join(quantization)
+            print(f"⚠ No model files found matching quantization '{quant_str}'; falling back to --no-quantization (downloading entire repository)")
+            if model_gguf_files:
+                print("Available model files:")
+                for file in sorted(model_gguf_files):
                     print(f"  - {file}")
-            sys.exit(1)
+            try:
+                download_specific_files(repo_id, files, local_dir, file_sizes)
+                print(f"✓ Successfully downloaded {repo_id} to {local_dir}")
+                return
+            except Exception as e:
+                print(f"✗ Error downloading {repo_id}: {e}")
+                sys.exit(1)
 
         quant_str = ", ".join(quantization)
         if len(matching_model_files) > 1:
