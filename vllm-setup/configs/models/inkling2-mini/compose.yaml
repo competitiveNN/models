@@ -47,12 +47,11 @@ services:
     command: >
       /models/safetensors/Inkling-2-Mini-Unbound --served-model-name Inkling-2-Mini
       --host 127.0.0.1 --port 8005 --dtype bfloat16
-      --tensor-parallel-size 2 --max-model-len 32768 --gpu-memory-utilization 0.945
+      --tensor-parallel-size 2 --max-model-len 104960 --gpu-memory-utilization 0.947
       --max-num-seqs 4 --max-num-batched-tokens 128 --block-size 64
       --enable-prefix-caching --async-scheduling --kv-cache-dtype fp8
       --limit-mm-per-prompt '{"image": 0}'
       --generation-config auto --reasoning-parser inkling
       --enable-auto-tool-choice --tool-call-parser inkling
       --default-chat-template-kwargs '{"reasoning_effort":0.2}'
-      --speculative-config '{"method":"dspark","num_speculative_tokens":7,"draft_sample_method":"probabilistic","model":"/models/safetensors/Inkling-2-Mini-Unbound"}'
       --compilation-config '{"mode":0,"cudagraph_mode":"FULL_DECODE_ONLY","cudagraph_capture_sizes":[1,2,4,8],"max_cudagraph_capture_size":8}'
