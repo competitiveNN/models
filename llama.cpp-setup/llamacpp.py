@@ -250,6 +250,36 @@ def is_kvarn(value):
     return bool(re.fullmatch(r"kvarn[0-9]+", str(value).strip()))
 
 
+def extract_model_override(extra):
+    """Pull --model/-m out of forwarded args so the launcher can honor it.
+
+    Returns (model_path_or_empty, remaining_args). Handles --model X,
+    --model=X, -m X and -mX. Stripped entries are removed from remaining.
+    """
+    model = ""
+    remaining = []
+    i = 0
+    while i < len(extra):
+        tok = extra[i]
+        value = None
+        if tok in ("-m", "--model") and i + 1 < len(extra):
+            value = extra[i + 1]
+            i += 2
+        elif tok.startswith("--model="):
+            value = tok.split("=", 1)[1]
+            i += 1
+        elif tok.startswith("-m") and len(tok) > 2:
+            value = tok[2:]
+            i += 1
+        else:
+            remaining.append(tok)
+            i += 1
+            continue
+        if value is not None and not model:
+            model = value
+    return model, remaining
+
+
 def to_container_path(path, models_path):
     """Map a host path under models_path to its /models container mount.
 
@@ -263,15 +293,119 @@ def to_container_path(path, models_path):
     return path
 
 
+# llama-server/common flags that llama-bench's strict option parser rejects.
+# The launcher forwards unknown CLI args into the container; in bench mode
+# these server-only options must be stripped or llama-bench exits with
+# "error: invalid parameter for argument". Value-taking flags consume their
+# value in both the separate (`--parallel 4`) and equals (`--parallel=4`) form.
+BENCH_DROP_VALUE_FLAGS = {
+    "-np", "--parallel",
+    "--mmproj", "--mmproj-url",
+}
+BENCH_DROP_BOOL_FLAGS = {
+    "--no-mmproj-offload", "--mmproj-offload",
+}
+
+
+BENCH_ARRAY_FLAGS = {"-ts", "--tensor-split"}
+
+
+def _bench_array_to_slash(val):
+    """Translate a server-style comma device list to llama-bench slash form.
+
+    llama-bench separates per-GPU ratios with '/' and uses ',' to sweep
+    multiple configs; llama-server uses ',' between per-GPU ratios. Leaves
+    values already containing '/' (native bench syntax, possibly a
+    comma-separated sweep of arrays) and plain scalars untouched.
+    Returns (new_value, changed).
+    """
+    if "/" in val or "," not in val:
+        return val, False
+    return val.replace(",", "/"), True
+
+
+def filter_bench_extra(extra):
+    """Adapt forwarded args for llama-bench's strict option parser.
+
+    Drops llama-server-only flags it rejects and translates per-device array
+    syntax (tensor-split). Returns (kept, dropped, notes). A value-taking flag
+    consumes its following value only when that token does not look like
+    another flag.
+    """
+    kept = []
+    dropped = []
+    notes = []
+    i = 0
+    n = len(extra)
+    while i < n:
+        tok = extra[i]
+        if not isinstance(tok, str):
+            kept.append(tok)
+            i += 1
+            continue
+        name = tok.split("=", 1)[0] if tok.startswith("--") else tok
+        if name in BENCH_DROP_BOOL_FLAGS:
+            dropped.append(tok)
+            i += 1
+            continue
+        if name in BENCH_DROP_VALUE_FLAGS:
+            dropped.append(tok)
+            if "=" not in tok and i + 1 < n:
+                nxt = extra[i + 1]
+                if isinstance(nxt, str) and not nxt.startswith("-"):
+                    dropped.append(nxt)
+                    i += 2
+                    continue
+            i += 1
+            continue
+        # Attached short form, e.g. -np1 (parallel slots).
+        if tok.startswith("-np") and len(tok) > 3 and not tok.startswith("--"):
+            dropped.append(tok)
+            i += 1
+            continue
+        # Translate server-style per-device arrays (--tensor-split 1,14) into
+        # llama-bench slash syntax (1/14); otherwise ',' sweeps scalar configs.
+        if name in BENCH_ARRAY_FLAGS:
+            if "=" in tok:
+                flag, val = tok.split("=", 1)
+                newval, changed = _bench_array_to_slash(val)
+                kept.append(f"{flag}={newval}")
+                if changed:
+                    notes.append("llama-bench tensor-split uses '/' between GPUs "
+                                "(',' sweeps); translated " + val + " -> " + newval)
+                i += 1
+                continue
+            kept.append(tok)
+            if i + 1 < n and isinstance(extra[i + 1], str) and not extra[i + 1].startswith("-"):
+                val = extra[i + 1]
+                newval, changed = _bench_array_to_slash(val)
+                kept.append(newval)
+                if changed:
+                    notes.append("llama-bench tensor-split uses '/' between GPUs "
+                                "(',' sweeps); translated --tensor-split " + val + " -> " + newval)
+                i += 2
+            else:
+                i += 1
+            continue
+        kept.append(tok)
+        i += 1
+    return kept, dropped, notes
+
+
 def build_model_args(config, extra_args=None, manual_ctx_size=None, fit_ctx_size=None,
                       use_fit_mode=False, n_gpu_layers="all", n_cpu_moe=0,
                       cpu_mode=False, preserve_thinking=False, reasoning_budget=False,
                       use_presets=False, cache_type_k="", cache_type_v="", kv_tail_tokens="", load_mode="auto",
-                      batch_size=None, ubatch_size=None):
+                      batch_size=None, ubatch_size=None, model_override=""):
     args = []
     if not use_presets:
-        model_key = config["defaults"].get("model", "")
+        model_key = model_override or config["defaults"].get("model", "")
         model_path = config.get("model_paths", {}).get(model_key, model_key)
+        if not os.path.isabs(model_path) and os.path.isfile(model_path):
+            # bare file path: resolve relative to the models dir
+            model_path = os.path.join(
+                os.path.expandvars(config["llama"].get("models_path", "$HOME/data/models/gguf")),
+                model_path)
         args.extend([
             "-m", model_path,
             "--alias", config["llama"]["alias"],
@@ -390,6 +524,7 @@ def build_spec_args(config, spec_draft_model="", spec_draft_max="", spec_draft_m
 def build_cmd(config, mode="bench", extra_args=None, manual_ctx_size=None,
               fit_ctx_size=None, use_fit_mode=False, n_gpu_layers="all",
               n_cpu_moe=0, cpu_mode=False, preserve_thinking=False,
+              model_override="",
               spec_draft_model="",
               spec_draft_max="", spec_draft_min="", spec_type="ngram-map-k4v",
               spec_ngram_size_n=24, spec_draft_kv_k="", spec_draft_kv_v="",
@@ -403,6 +538,7 @@ def build_cmd(config, mode="bench", extra_args=None, manual_ctx_size=None,
         fit_ctx_size=fit_ctx_size, use_fit_mode=use_fit_mode,
         n_gpu_layers=n_gpu_layers, n_cpu_moe=n_cpu_moe, cpu_mode=cpu_mode,
         preserve_thinking=preserve_thinking,
+        model_override=model_override,
         reasoning_budget=reasoning_budget,
         use_presets=use_presets,
         cache_type_k=cache_type_k,
@@ -503,6 +639,8 @@ def main():
     parser.add_argument("--spec-draft-p-min", "--draft-p-min", type=str, default="0.8", dest="spec_draft_p_min")
     parser.add_argument("server", nargs="?", const="server", default=None)
     parser.add_argument("--bench", action="store_true")
+    parser.add_argument("-m", "--model", type=str, default="",
+                        help="model file or models.ini preset section (bench and server); overrides the default model")
     parser.add_argument("--fit-ctx", nargs="?", const="fit-ctx", default=None)
     parser.add_argument("--fit", nargs="?", const="fit", default=None)
     parser.add_argument("--fit-target", "--fitt", nargs="?", const="fit-target", default=None)
@@ -510,6 +648,12 @@ def main():
     parser.add_argument("--show-full-help", action="store_true", help="Show full llama-server help")
     parser.add_argument("--full-help", dest="show_full_help", action="store_true", help="Show full llama-server help")
     args, extra_remaining = parser.parse_known_args()
+
+    # Honor inline --model/-m (bench and server) even when it arrives as a
+    # forwarded arg; strip it so it isn't duplicated onto the container cmdline.
+    model_override, extra_remaining = extract_model_override(extra_remaining)
+    model_override = model_override or args.model or ""
+
     config = load_config()
     profile = fork_profile(config, args.fork)
     if args.show_full_help:
@@ -637,11 +781,10 @@ def main():
         # No drafter that uses an external draft model; never load one.
         spec_draft_model = ""
 
-    # Draft paths may come from the CLI/config as host paths; the container
-    # only sees the gguf dir mounted at /models.
-    spec_draft_model = to_container_path(
-        spec_draft_model,
-        config.get("llama", {}).get("models_path", "$HOME/data/models/gguf"))
+    # Host model/draft paths must be remapped to the /models container mount.
+    models_path = config.get("llama", {}).get("models_path", "$HOME/data/models/gguf")
+    spec_draft_model = to_container_path(spec_draft_model, models_path)
+    model_override = to_container_path(model_override, models_path)
 
     # Build the spec type list: one chosen drafter plus the base ngram. When a
     # drafter flag is active, force the base ngram to ngram-map-k4v.
@@ -759,6 +902,7 @@ def main():
         n_cpu_moe=int(args.moe) if args.moe else 0,
         cpu_mode=cpu_mode,
         preserve_thinking=preserve_thinking,
+        model_override=model_override,
         spec_draft_model=spec_draft_model,
         spec_draft_max=args.draft_max,
         spec_draft_min=args.draft_min,
@@ -787,7 +931,10 @@ def main():
 
     # If bench mode, replace cmd_args with bench-specific values
     if mode == "bench":
-        if use_presets and presets_path:
+        if model_override:
+            # inline --model/-m wins over the default/preset model
+            bench_model = model_override
+        elif use_presets and presets_path:
             bench_model = first_preset_model(presets_path)
         else:
             bench_model = config["defaults"].get("model", "")
@@ -798,7 +945,6 @@ def main():
         cmd_args = [
             "-m", bench_model,
             "-b", bench_b, "-ub", bench_ub,
-            "--reasoning-budget-message", "\nBased on the analysis above, here is the complete solution:",
         ]
         if cache_type_k:
             cmd_args.extend(["-ctk", cache_type_k])
@@ -808,29 +954,16 @@ def main():
             cmd_args.extend(["--kv-tail-tokens", kv_tail])
         if not use_fit_mode and n_gpu_layers is not None and n_gpu_layers != "all":
             cmd_args.extend(["--n-gpu-layers", str(n_gpu_layers)])
-        if preserve_thinking:
-            cmd_args.extend(["--chat-template-kwargs", '{"preserve_thinking": true}'])
-        spec_args = build_spec_args(
-            config,
-            spec_draft_model=spec_draft_model,
-            spec_draft_max=args.draft_max,
-            spec_draft_min=args.draft_min,
-            spec_type=args.spec_type,
-            spec_ngram_size_n=int(args.spec_ngram_n) if args.spec_ngram_n else 24,
-            spec_draft_kv_k=args.spec_draft_type_k,
-            spec_draft_kv_v=args.spec_draft_type_v,
-            spec_draft_p_min=args.spec_draft_p_min,
-            cache_type_k_draft="",
-            cache_type_v_draft="",
-            no_spec=args.no_spec,
-            spec_draft_ngl=args.spec_draft_ngl,
-            spec_dm_controller=args.spec_dm_controller,
-            spec_dflash_cross_ctx=args.spec_dflash_cross_ctx,
-            spec_ngram_n_max=str((profile or {}).get("spec_ngram_n_max", "")),
-        )
-        cmd_args.extend(spec_args)
         if extra_args_for_fit:
             cmd_args.extend(extra_args_for_fit)
+        # llama-bench has no speculative-decoding or chat-template/reasoning
+        # options; strip server-only forwarded args its parser rejects.
+        extra_remaining, bench_dropped, bench_notes = filter_bench_extra(extra_remaining)
+        for note in bench_notes:
+            print("note: " + note)
+        if bench_dropped:
+            print("note: dropped server-only args unsupported by llama-bench: "
+                  + " ".join(str(x) for x in bench_dropped))
 
     full_cmd = ["docker", "run"] + docker_args
     if mode != "server" and not args.cpu:
