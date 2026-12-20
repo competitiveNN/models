@@ -250,6 +250,19 @@ def is_kvarn(value):
     return bool(re.fullmatch(r"kvarn[0-9]+", str(value).strip()))
 
 
+def to_container_path(path, models_path):
+    """Map a host path under models_path to its /models container mount.
+
+    The container only sees the gguf dir at /models; host-prefixed paths
+    (e.g. --draft-model /home/user/data/models/gguf/...) fail to open."""
+    if not path or path == "1" or path.startswith("/models/"):
+        return path
+    base = os.path.expandvars(models_path).rstrip("/")
+    if path.startswith(base + "/"):
+        return "/models/" + os.path.relpath(path, base)
+    return path
+
+
 def build_model_args(config, extra_args=None, manual_ctx_size=None, fit_ctx_size=None,
                       use_fit_mode=False, n_gpu_layers="all", n_cpu_moe=0,
                       cpu_mode=False, preserve_thinking=False, reasoning_budget=False,
@@ -623,6 +636,12 @@ def main():
     else:
         # No drafter that uses an external draft model; never load one.
         spec_draft_model = ""
+
+    # Draft paths may come from the CLI/config as host paths; the container
+    # only sees the gguf dir mounted at /models.
+    spec_draft_model = to_container_path(
+        spec_draft_model,
+        config.get("llama", {}).get("models_path", "$HOME/data/models/gguf"))
 
     # Build the spec type list: one chosen drafter plus the base ngram. When a
     # drafter flag is active, force the base ngram to ngram-map-k4v.
