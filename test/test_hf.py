@@ -9,7 +9,7 @@ import re
 import importlib.util
 import types
 
-HF_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "utils", "hf.py")
+HF_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "utils", "wdl.py")
 
 
 def load_hf_module():
