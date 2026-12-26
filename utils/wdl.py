@@ -1313,7 +1313,7 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Hugging Face model manager (download/delete GGUF models with models.ini sync)",
+        description="Weights download manager (download/delete GGUF models from Hugging Face/ModelScope with models.ini sync)",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""Examples:
   hf.py download llama-2-7b-chat
