@@ -59,6 +59,10 @@ def _ms_headers():
 # Smaller files are downloaded in parallel with tqdm.
 LARGE_FILE_THRESHOLD = 100 * 1024 * 1024  # 100 MB
 
+# Sidecar marker suffix: a "<file>.wdl_done" touch file means the parallel
+# small-file batch containing <file> finished in full, so it is skipped next run.
+DONE_SUFFIX = ".wdl_done"
+
 # Where downloaded GGUF models are registered for the llama.cpp setup.
 MODELS_INI_PATH = os.path.expanduser("~/dev/models/llama.cpp-setup/models.ini")
 # In models.ini, paths use the container mount point /models, which on the host
@@ -513,6 +517,22 @@ def download_specific_files(repo_id, files, local_dir, file_sizes=None, source="
         else:
             small_files.append(f)
 
+    # Skip small files already fully downloaded by a completed earlier batch.
+    # Markers are written only after the whole parallel batch finishes, so an
+    # interrupted batch leaves no markers and those files are re-fetched.
+    pending_small = []
+    skipped_small = 0
+    for f in small_files:
+        target = Path(local_dir) / f
+        marker = Path(str(target) + DONE_SUFFIX)
+        if target.exists() and marker.exists():
+            skipped_small += 1
+        else:
+            pending_small.append(f)
+    if skipped_small:
+        print(f"Skipping {skipped_small} already-downloaded small file(s).")
+    small_files = pending_small
+
     # Phase 1: Download small files in parallel with tqdm progress
     pbar = None
     if small_files:
@@ -542,6 +562,13 @@ def download_specific_files(repo_id, files, local_dir, file_sizes=None, source="
         pbar.close()
     sys.stdout.flush()
     sys.stderr.flush()
+
+    # Parallel batch finished without sys.exit: mark its small files complete.
+    for f in small_files:
+        try:
+            Path(str(Path(local_dir) / f) + DONE_SUFFIX).touch()
+        except OSError:
+            pass
 
     # Phase 2: Download large files sequentially with aria2c progress bar
     if large_files:
@@ -1227,19 +1254,12 @@ def download_model(repo_id, local_dir, quantization=None, exclude_quantizations=
         for quant in quantization:
             found = find_quantized_files(model_gguf_files, quant)
             if not found:
-                print(f"⚠ No model files found matching quantization '{quant}'")
                 continue
             for f in found:
                 if f not in matching_model_files:
                     matching_model_files.append(f)
 
         if not matching_model_files:
-            quant_str = ", ".join(quantization)
-            print(f"⚠ No model files found matching quantization '{quant_str}'; falling back to --no-quantization (downloading entire repository)")
-            if model_gguf_files:
-                print("Available model files:")
-                for file in sorted(model_gguf_files):
-                    print(f"  - {file}")
             try:
                 download_specific_files(repo_id, files, local_dir, file_sizes, source=source)
                 print(f"✓ Successfully downloaded {repo_id} to {local_dir}")
