@@ -12,6 +12,10 @@ set -euo pipefail
 MODEL_DIR="${MODEL_DIR:-/var/home/fra/data/models/b-line/Muse-Glimmer-1.5-30B-INT4}"
 DRAFT_DIR="${DRAFT_DIR:-/var/home/fra/data/models/b-line/Muse-Glimmer-1.5-30B-INT4-assistant}"
 XE_SERVE_BIN="${XE_SERVE_BIN:-/var/home/fra/dev/models/xe-serve/build/xe-serve}"
+# This motherboard (MSI PRO B860M-A) has no GPU P2P; force host-staged collectives.
+# Without this, TP2 P2P AllReduce auto-detection can hang on the first inference.
+# Set XE_TP_NO_P2P=0 to try native P2P on a P2P-capable board.
+export XE_TP_NO_P2P="${XE_TP_NO_P2P:-1}"
 
 if [[ ! -x "$XE_SERVE_BIN" ]]; then
   echo "xe-serve binary not found/executable: $XE_SERVE_BIN" >&2

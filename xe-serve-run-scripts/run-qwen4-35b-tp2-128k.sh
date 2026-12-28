@@ -14,7 +14,10 @@ set -euo pipefail
 #     --local-dir ~/data/models/safetensors/Qwen4-35B-A3B-PLE
 
 XE_SERVE_BIN="${XE_SERVE_BIN:-/var/home/fra/dev/models/xe-serve/build/xe-serve}"
-# NOTE: xe-serve does NOT load GGUF/Strata/B-Line Qwen4 formats. Point this at an
+# This motherboard (MSI PRO B860M-A) has no GPU P2P; force host-staged collectives.
+# Without this, TP2 P2P AllReduce auto-detection can hang on first inference.
+export XE_TP_NO_P2P="${XE_TP_NO_P2P:-1}"
+# NOTE: xe-serve does NOT load GGUF/Strata/B-Line/auto-round Qwen4 formats. Point this at an
 # EXL3 (mul1) or XeBit safetensors checkpoint (turboderp/SergiioB HF repos).
 MODEL_DIR="${MODEL_DIR:-/var/home/fra/data/models/safetensors/Qwen4-35B-A3B-exl3-3.65bpw}"
 # Optional: LM4 (9.54 GiB, fits 16-64GB RAM) or INT8 (19.37 GiB). Leave empty to disable.
